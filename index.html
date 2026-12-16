@@ -104,7 +104,6 @@
       transition: transform 0.15s, border-color 0.15s;
     }
     .color-opt.selected { border-color: #fde047; transform: scale(1.08); box-shadow: 0 0 0 2px rgba(253,224,71,0.35); }
-    .color-opt.taken { opacity: 0.25; pointer-events: none; }
 
     .btn {
       width: 100%;
@@ -173,26 +172,26 @@
 
     /* ==================== GAME LAYOUT ==================== */
     .game-shell {
-      max-width: 1320px;
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 10px;
+      padding: 8px;
       display: grid;
-      grid-template-columns: minmax(320px, 760px) 1fr;
+      grid-template-columns: minmax(340px, 800px) 1fr;
       gap: 12px;
       align-items: start;
     }
     @media (max-width: 980px) {
-      .game-shell { grid-template-columns: 1fr; padding: 6px; gap: 10px; }
+      .game-shell { grid-template-columns: 1fr; padding: 3px; gap: 8px; }
     }
 
-    /* ==================== BOARD (11x11 GRID) ==================== */
+    /* ==================== BOARD (11x11 GRID — BIGGER OUTER TILES) ==================== */
     .board-frame {
       width: 100%;
       aspect-ratio: 1 / 1;
       background: #111827;
-      border: 3px solid #334155;
+      border: 2px solid #334155;
       border-radius: 10px;
-      padding: 3px;
+      padding: 2px;
       box-shadow: 0 18px 45px rgba(0,0,0,0.6);
       position: relative;
     }
@@ -200,37 +199,46 @@
       width: 100%;
       height: 100%;
       display: grid;
-      grid-template-columns: 1.45fr repeat(9, 1fr) 1.45fr;
-      grid-template-rows: 1.45fr repeat(9, 1fr) 1.45fr;
+      grid-template-columns: 1.78fr repeat(9, 1fr) 1.78fr;
+      grid-template-rows: 1.78fr repeat(9, 1fr) 1.78fr;
       gap: 1.5px;
       background: #1e293b;
+      position: relative;
     }
 
     .tile {
       background: var(--tile-bg);
       color: #0f172a;
       position: relative;
+      overflow: visible;
+      cursor: pointer;
+      user-select: none;
+      z-index: 2;
+      transition: filter 0.12s;
+    }
+    .tile:hover { filter: brightness(1.06); z-index: 25; }
+
+    .tile-inner {
+      width: 100%;
+      height: 100%;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
-      cursor: pointer;
-      user-select: none;
-      padding: 1.5px;
-      transition: filter 0.12s;
+      position: relative;
+      padding-bottom: 3px;
     }
-    .tile:hover { filter: brightness(1.06); z-index: 4; }
-    .tile.mortgaged { filter: grayscale(0.75) brightness(0.8); }
-    .tile.mortgaged::after {
+    .tile.mortgaged .tile-inner { filter: grayscale(0.75) brightness(0.82); }
+    .tile.mortgaged .tile-inner::after {
       content: 'GADAI';
       position: absolute;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(185,28,28,0.55);
+      background: rgba(185,28,28,0.62);
       color: #fff;
-      font-size: clamp(6px, 1vw, 9px);
+      font-size: clamp(6px, 1.3vw, 10px);
       font-weight: 900;
       letter-spacing: 0.5px;
       pointer-events: none;
@@ -238,58 +246,70 @@
 
     .color-bar {
       width: 100%;
-      height: 22%;
-      min-height: 6px;
+      height: 30%;
+      min-height: 12px;
       border-bottom: 1px solid rgba(0,0,0,0.35);
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 1.5px;
       flex-shrink: 0;
+      padding: 0 1px;
     }
-    .house-pip {
-      width: clamp(4px, 0.7vw, 7px);
-      height: clamp(4px, 0.7vw, 7px);
-      background: #16a34a;
-      border: 1px solid #fff;
-      border-radius: 1px;
+    .bld-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(6.5px, 1.55vw, 11px);
+      font-weight: 900;
+      line-height: 1;
+      padding: 1px 3px;
+      border-radius: 4px;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.55);
     }
-    .hotel-pip {
-      width: clamp(7px, 1.1vw, 11px);
-      height: clamp(5px, 0.8vw, 8px);
-      background: #dc2626;
+    .bld-house {
+      background: #14532d;
+      color: #fef08a;
+      border: 1px solid #86efac;
+    }
+    .bld-hotel {
+      background: #991b1b;
+      color: #fde047;
       border: 1px solid #fde047;
-      border-radius: 2px;
+      padding: 1px 4px;
     }
 
     .tile-name {
-      font-size: clamp(5.5px, 0.92vw, 9.5px);
+      font-size: clamp(5.3px, 1.18vw, 9.5px);
       font-weight: 800;
       text-align: center;
-      line-height: 1.05;
-      padding: 1px;
-      word-break: break-word;
+      line-height: 1.03;
+      padding: 1px 1px 0;
+      white-space: pre-line;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
     .tile-price {
-      font-size: clamp(5px, 0.8vw, 8.5px);
-      font-weight: 700;
+      font-size: clamp(5px, 1.05vw, 8.8px);
+      font-weight: 800;
       text-align: center;
-      color: #334155;
+      color: #1e293b;
       line-height: 1;
       padding-bottom: 1px;
     }
     .tile-icon {
-      font-size: clamp(10px, 1.8vw, 18px);
+      font-size: clamp(10px, 2.2vw, 19px);
       text-align: center;
       line-height: 1;
     }
-    .corner-tile {
+    .corner-tile .tile-inner {
       background: #d9ebb8;
       align-items: center;
       justify-content: center;
       padding: 3px;
     }
-    .corner-tile .tile-name { font-size: clamp(6.5px, 1.05vw, 11px); font-weight: 900; }
+    .corner-tile .tile-name { font-size: clamp(6.5px, 1.35vw, 11.5px); font-weight: 900; }
 
     .owner-strip {
       position: absolute;
@@ -300,29 +320,45 @@
       pointer-events: none;
     }
 
+    /* ==================== LARGE HIGH-VISIBILITY TOKENS ==================== */
     .tokens-layer {
       position: absolute;
-      inset: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      padding: 2px;
       pointer-events: none;
-      z-index: 3;
+      z-index: 20;
     }
+    /* Positioned on inner rim facing green center so text stays clear */
+    .tile.side-bottom .tokens-layer { top: -12px; left: -3px; right: -3px; }
+    .tile.side-top .tokens-layer    { bottom: -12px; left: -3px; right: -3px; }
+    .tile.side-left .tokens-layer   { right: -13px; top: -3px; bottom: -3px; flex-direction: column; }
+    .tile.side-right .tokens-layer  { left: -13px; top: -3px; bottom: -3px; flex-direction: column; }
+    .tile.corner-0 .tokens-layer    { top: 2px; left: 2px; right: 2px; justify-content: flex-start; }
+    .tile.corner-10 .tokens-layer   { top: 2px; left: 2px; right: 2px; justify-content: flex-end; }
+    .tile.corner-20 .tokens-layer   { bottom: 2px; left: 2px; right: 2px; justify-content: flex-end; }
+    .tile.corner-30 .tokens-layer   { bottom: 2px; left: 2px; right: 2px; justify-content: flex-start; }
+
     .board-token {
-      width: clamp(9px, 1.6vw, 15px);
-      height: clamp(9px, 1.6vw, 15px);
+      width: clamp(16px, 3.6vw, 24px);
+      height: clamp(16px, 3.6vw, 24px);
       border-radius: 50%;
-      border: 2px solid #fff;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.75);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 0 1px rgba(0,0,0,0.65);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(5px, 0.8vw, 8px);
+      font-size: clamp(8.5px, 1.9vw, 12px);
       font-weight: 900;
+      transition: transform 0.2s;
+    }
+    .board-token.active-tok {
+      border-color: #fde047;
+      box-shadow: 0 0 0 2px #0f172a, 0 0 11px 2px #fde047;
+      transform: scale(1.2);
+      z-index: 30;
     }
 
     /* Center of Board */
@@ -334,21 +370,18 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: clamp(6px, 2vw, 20px);
+      padding: clamp(16px, 4.2vw, 30px) clamp(14px, 3.8vw, 26px);
       position: relative;
       color: #0f172a;
       overflow: hidden;
+      z-index: 1;
     }
-    .center-logo {
-      text-align: center;
-      transform: rotate(-8deg);
-      margin-top: 2%;
-    }
+    .center-logo { text-align: center; transform: rotate(-7deg); }
     .center-logo h2 {
-      font-size: clamp(18px, 4.2vw, 44px);
+      font-size: clamp(16px, 4vw, 40px);
       font-weight: 900;
       color: #b91c1c;
-      letter-spacing: 3px;
+      letter-spacing: 2.5px;
       text-shadow: 2px 2px 0 #fef08a, 0 4px 12px rgba(0,0,0,0.25);
       line-height: 1;
     }
@@ -356,57 +389,52 @@
       display: inline-block;
       background: #1e293b;
       color: #fde047;
-      font-size: clamp(7px, 1.1vw, 11px);
+      font-size: clamp(6.5px, 1.1vw, 10.5px);
       font-weight: 800;
       letter-spacing: 2px;
       padding: 2px 8px;
       border-radius: 999px;
-      margin-top: 4px;
+      margin-top: 3px;
     }
 
     .dice-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.85);
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.86);
       color: #fff;
-      padding: clamp(8px, 1.8vw, 16px) clamp(12px, 2.4vw, 24px);
+      padding: clamp(7px, 1.8vw, 15px) clamp(11px, 2.5vw, 22px);
       border-radius: 14px;
       border: 1px solid rgba(255,255,255,0.18);
       box-shadow: 0 10px 25px rgba(0,0,0,0.35);
-      max-width: 92%;
+      max-width: 94%;
     }
     .dice-pair { display: flex; gap: 10px; align-items: center; }
     .die {
-      width: clamp(28px, 4.5vw, 46px);
-      height: clamp(28px, 4.5vw, 46px);
+      width: clamp(26px, 4.5vw, 44px);
+      height: clamp(26px, 4.5vw, 44px);
       background: #fff;
       color: #0f172a;
       border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(15px, 2.5vw, 26px);
+      font-size: clamp(14px, 2.5vw, 24px);
       font-weight: 900;
       box-shadow: inset 0 -3px 0 #cbd5e1, 0 4px 8px rgba(0,0,0,0.35);
     }
-    .turn-pill {
-      font-size: clamp(9px, 1.3vw, 13px);
-      font-weight: 700;
-      text-align: center;
-      color: #e2e8f0;
-    }
+    .turn-pill { font-size: clamp(8.5px, 1.3vw, 12.5px); font-weight: 700; text-align: center; color: #e2e8f0; }
     .bank-stock {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
       justify-content: center;
-      font-size: clamp(8px, 1.1vw, 11px);
+      font-size: clamp(7.5px, 1.15vw, 11px);
       font-weight: 800;
-      background: rgba(15,23,42,0.75);
+      background: rgba(15,23,42,0.78);
       color: #f8fafc;
-      padding: 5px 10px;
+      padding: 4px 9px;
       border-radius: 999px;
     }
 
@@ -440,23 +468,26 @@
       border-radius: 10px;
       padding: 8px 10px;
       font-size: 0.8rem;
+      cursor: pointer;
       transition: 0.15s;
     }
+    .p-box:hover { border-color: #64748b; background: #121722; }
     .p-box.active { border-color: #fde047; box-shadow: 0 0 12px rgba(253,224,71,0.2); }
     .p-box.bankrupt { opacity: 0.4; text-decoration: line-through; }
     .p-head { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
     .p-cash { font-size: 0.98rem; font-weight: 800; color: #4ade80; }
-    .p-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .p-meta { font-size: 0.71rem; color: var(--muted); margin-top: 2px; line-height: 1.3; }
     .badge {
       display: inline-block;
       padding: 1px 6px;
       border-radius: 999px;
-      font-size: 0.65rem;
+      font-size: 0.64rem;
       font-weight: 800;
-      margin-left: 4px;
+      margin-left: 3px;
     }
     .badge-jail { background: rgba(239,68,68,0.2); color: #fca5a5; }
     .badge-me { background: rgba(99,102,241,0.25); color: #c7d2fe; }
+    .badge-lap { background: rgba(56,189,248,0.18); color: #7dd3fc; }
 
     .log-box {
       max-height: 200px;
@@ -483,7 +514,7 @@
     .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.72);
+      background: rgba(0,0,0,0.75);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -507,8 +538,9 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
+      gap: 8px;
     }
-    .modal-head h3 { font-size: 1.05rem; font-weight: 800; }
+    .modal-head h3 { font-size: 1.02rem; font-weight: 800; }
     .close-x {
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -518,6 +550,7 @@
       border-radius: 8px;
       cursor: pointer;
       font-weight: 800;
+      flex-shrink: 0;
     }
 
     /* Deed Card Style */
@@ -528,13 +561,7 @@
       overflow: hidden;
       border: 2px solid #cbd5e1;
     }
-    .deed-banner {
-      padding: 12px;
-      text-align: center;
-      font-weight: 900;
-      font-size: 1rem;
-      letter-spacing: 0.5px;
-    }
+    .deed-banner { padding: 12px; text-align: center; font-weight: 900; font-size: 1rem; letter-spacing: 0.5px; }
     .deed-banner small { display: block; font-size: 0.75rem; font-weight: 600; opacity: 0.9; margin-top: 2px; }
     .deed-body { padding: 12px 14px; font-size: 0.82rem; }
     .deed-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
@@ -553,6 +580,53 @@
     .dec-head { background: #0f172a; color: #fff; padding: 6px; font-weight: 900; letter-spacing: 1.5px; border-radius: 6px; margin-bottom: 14px; font-size: 0.85rem; }
     .dec-ms { font-size: 1.02rem; font-weight: 800; margin-bottom: 8px; line-height: 1.35; }
     .dec-en { font-size: 0.82rem; font-style: italic; color: #475569; }
+
+    /* Rent Bill Box */
+    .rent-box {
+      background: var(--bg);
+      border: 2px solid var(--red);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .rent-amount {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #f87171;
+      text-align: center;
+      padding: 10px 0 4px;
+    }
+    .rent-parties {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.82rem;
+    }
+
+    /* Quantity Selector */
+    .qty-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .qty-btn {
+      padding: 12px 6px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .qty-btn.selected { border-color: var(--green); background: rgba(34,197,94,0.18); color: #86efac; }
+    .qty-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
     /* Manage / Trade Lists */
     .asset-item {
@@ -597,13 +671,12 @@
   <div class="lobby-card">
     <div class="brand">
       <h1>SAIDINA</h1>
-      <span>EXTREME • ONLINE</span>
-      <p>40 Petak • 6 Pemain • Barter &amp; Cloud Sync</p>
+      <span>EXTREME • ONLINE v1.1</span>
+      <p>40 Petak • 6 Pemain • Custom Rules &amp; Barter</p>
     </div>
 
     <div id="lobbyAlert" class="alert"></div>
 
-    <!-- Setup Tabs -->
     <div id="setupForms">
       <div class="tabs">
         <button id="tabCreate" class="tab-btn active" onclick="switchTab('create')">Cipta Lobby</button>
@@ -726,19 +799,16 @@
 
     <!-- RIGHT: CONTROLS, PLAYERS, LOG -->
     <div class="side-col">
-      <!-- Top Bar -->
       <div class="card" style="padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div>
           <strong id="modeBadge" style="font-size:0.84rem; color:#fde047;">SAIDINA EXTREME</strong>
-          <div id="subBadge" style="font-size:0.72rem; color:var(--muted);">Sentuh mana-mana petak untuk lihat geran</div>
+          <div id="subBadge" style="font-size:0.72rem; color:var(--muted);">Sentuh petak untuk geran • Sentuh pemain untuk bancian aset</div>
         </div>
         <button class="btn btn-sec btn-sm" onclick="confirmLeave()">Keluar</button>
       </div>
 
-      <!-- Active Alert / Debt Warning -->
       <div id="gameBanner" class="alert"></div>
 
-      <!-- Action Panel -->
       <div class="card">
         <div class="card-title">
           <span>Tindakan Giliran</span>
@@ -747,16 +817,14 @@
         <div id="actionPanel" class="action-grid"></div>
       </div>
 
-      <!-- Players -->
       <div class="card">
         <div class="card-title">
-          <span>Status Pemain</span>
+          <span>Status Pemain (Klik untuk Bancian Tanah)</span>
           <span style="font-size:0.7rem;">Starter: RM10,000</span>
         </div>
         <div id="playersList" class="players-list"></div>
       </div>
 
-      <!-- Activity Log -->
       <div class="card">
         <div class="card-title"><span>Log Permainan</span></div>
         <div id="logBox" class="log-box"></div>
@@ -794,51 +862,51 @@ const GROUP_META = {
   kelabu_gelap: { label: 'Kelabu Gelap', bg: '#334155', text: '#fff',    count: 2 }
 };
 
-function makeLand(idx, deedNo, name, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel) {
-  return { idx, deedNo, type: 'land', name, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel };
+function makeLand(idx, deedNo, name, boardLabel, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel) {
+  return { idx, deedNo, type: 'land', name, boardLabel, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel };
 }
 
 const BOARD = [
-  { idx: 0, type: 'start', name: 'MULA', sub: 'START +RM1,400', icon: '🏁' },
-  makeLand(1, 1, 'KANGAR', 'Jalan Kangar', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
-  makeLand(2, 2, 'BATU PAHAT', 'Jalan Rahmat', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
-  { idx: 3, deedNo: 23, type: 'utility', name: 'BEKALAN AIR', street: 'Water Supply', price: 1000, mortgage: 500, interest: 100, icon: '💧' },
-  { idx: 4, type: 'tax', name: 'CUKAI PENDAPATAN', street: 'Income Tax', amount: 1400, icon: '🧾' },
-  { idx: 5, deedNo: 27, type: 'plantation', name: 'LADANG GETAH', street: 'Rubber Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌳' },
-  { idx: 6, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  makeLand(7, 3, 'SIBU', 'Jalan Central', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
-  makeLand(8, 4, 'BUTTERWORTH', 'Jalan Bagan Luar', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
-  makeLand(9, 5, 'TAIPING', 'Jalan Kota', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
-  { idx: 10, type: 'jail', name: 'PENJARA', sub: 'Cuma Melawat', icon: '⛓️' },
-  makeLand(11, 6, 'SANDAKAN', 'Jalan Dua', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
-  makeLand(12, 7, 'TELUK INTAN', 'Jalan Ah Cheong', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
-  makeLand(13, 8, 'SHAH ALAM', 'Persiaran Sultan', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
-  { idx: 14, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  { idx: 15, deedNo: 28, type: 'plantation', name: 'LADANG KELAPA', street: 'Coconut Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🥥' },
-  { idx: 16, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  makeLand(17, 9, 'KELANG', 'Jalan Kapar', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
-  makeLand(18, 10, 'K. TERENGGANU', 'Jalan Tengku Mizan', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
-  makeLand(19, 11, 'KOTA KINABALU', 'Jalan Gaya', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
-  { idx: 20, type: 'tax', name: 'DENDA', sub: 'Bayar RM400', street: 'Fine', amount: 400, icon: '🅿️' },
-  makeLand(21, 12, 'KUCHING', 'Jalan Pandungan', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
-  makeLand(22, 13, 'SEREMBAN', 'Jln Dato Bandar Tunggal', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
-  makeLand(23, 14, 'ALOR SETAR', 'Jalan Langgar', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
-  { idx: 24, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  { idx: 25, deedNo: 25, type: 'plantation', name: 'LADANG SAWIT', street: 'Oil Palm Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌴' },
-  { idx: 26, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  makeLand(27, 15, 'KUANTAN', 'Jalan Besar', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
-  makeLand(28, 16, 'KOTA BHARU', 'Jalan Temenggong', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
-  makeLand(29, 17, 'PETALING JAYA', 'Jalan Utara', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
-  { idx: 30, type: 'gotojail', name: 'KE PENJARA', sub: 'To Jail', icon: '🚓' },
-  makeLand(31, 18, 'BANDAR MELAKA', 'Jalan Hang Tuah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
-  makeLand(32, 19, 'JOHOR BAHRU', 'Jalan Wong Ah Fook', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
-  makeLand(33, 20, 'IPOH', 'Jln Sultan Iskandar Shah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
-  { idx: 34, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
-  { idx: 35, deedNo: 26, type: 'plantation', name: 'LADANG NENAS', street: 'Pineapple Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🍍' },
-  { idx: 36, type: 'tax', name: 'CUKAI TAKSIRAN', street: 'Assessment Tax', amount: 700, icon: '🏛️' },
-  { idx: 37, deedNo: 24, type: 'utility', name: 'BEKALAN ELEKTRIK', street: 'Electricity Supply', price: 1000, mortgage: 500, interest: 100, icon: '⚡' },
-  makeLand(38, 21, 'GEORGETOWN', 'Jalan Penang', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300),
-  makeLand(39, 22, 'KUALA LUMPUR', 'Jln Tuanku Abdul Rahman', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300)
+  { idx: 0, type: 'start', name: 'MULA', boardLabel: 'MULA', sub: '+RM1,400', icon: '🏁' },
+  makeLand(1, 1, 'KANGAR', 'KANGAR', 'Jalan Kangar', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
+  makeLand(2, 2, 'BATU PAHAT', 'BATU\nPAHAT', 'Jalan Rahmat', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
+  { idx: 3, deedNo: 23, type: 'utility', name: 'BEKALAN AIR', boardLabel: 'BEK.\nAIR', street: 'Water Supply', price: 1000, mortgage: 500, interest: 100, icon: '💧' },
+  { idx: 4, type: 'tax', name: 'CUKAI PENDAPATAN', boardLabel: 'CUKAI\nPEND.', street: 'Income Tax', amount: 1400, icon: '🧾' },
+  { idx: 5, deedNo: 27, type: 'plantation', name: 'LADANG GETAH', boardLabel: 'LADANG\nGETAH', street: 'Rubber Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌳' },
+  { idx: 6, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEP.', street: 'Decision', icon: '❓' },
+  makeLand(7, 3, 'SIBU', 'SIBU', 'Jalan Central', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  makeLand(8, 4, 'BUTTERWORTH', 'BUTTER\nWORTH', 'Jalan Bagan Luar', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  makeLand(9, 5, 'TAIPING', 'TAIPING', 'Jalan Kota', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  { idx: 10, type: 'jail', name: 'PENJARA', boardLabel: 'PENJARA', sub: 'Melawat', icon: '⛓️' },
+  makeLand(11, 6, 'SANDAKAN', 'SANDAKAN', 'Jalan Dua', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  makeLand(12, 7, 'TELUK INTAN', 'TELUK INTAN', 'Jalan Ah Cheong', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  makeLand(13, 8, 'SHAH ALAM', 'SHAH ALAM', 'Persiaran Sultan', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  { idx: 14, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  { idx: 15, deedNo: 28, type: 'plantation', name: 'LADANG KELAPA', boardLabel: 'L. KELAPA', street: 'Coconut Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🥥' },
+  { idx: 16, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  makeLand(17, 9, 'KELANG', 'KELANG', 'Jalan Kapar', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  makeLand(18, 10, 'K. TERENGGANU', 'K. TERENGGANU', 'Jalan Tengku Mizan', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  makeLand(19, 11, 'KOTA KINABALU', 'K. KINABALU', 'Jalan Gaya', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  { idx: 20, type: 'tax', name: 'DENDA', boardLabel: 'DENDA', sub: 'RM400', street: 'Fine', amount: 400, icon: '🅿️' },
+  makeLand(21, 12, 'KUCHING', 'KUCHING', 'Jalan Pandungan', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  makeLand(22, 13, 'SEREMBAN', 'SEREM\nBAN', 'Jln Dato Bandar Tunggal', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  makeLand(23, 14, 'ALOR SETAR', 'ALOR\nSETAR', 'Jalan Langgar', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  { idx: 24, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEP.', street: 'Decision', icon: '❓' },
+  { idx: 25, deedNo: 25, type: 'plantation', name: 'LADANG SAWIT', boardLabel: 'LADANG\nSAWIT', street: 'Oil Palm Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌴' },
+  { idx: 26, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEP.', street: 'Decision', icon: '❓' },
+  makeLand(27, 15, 'KUANTAN', 'KUANTAN', 'Jalan Besar', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  makeLand(28, 16, 'KOTA BHARU', 'KOTA\nBHARU', 'Jalan Temenggong', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  makeLand(29, 17, 'PETALING JAYA', 'P. JAYA', 'Jalan Utara', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  { idx: 30, type: 'gotojail', name: 'KE PENJARA', boardLabel: 'KE\nPENJARA', sub: 'To Jail', icon: '🚓' },
+  makeLand(31, 18, 'BANDAR MELAKA', 'B. MELAKA', 'Jalan Hang Tuah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  makeLand(32, 19, 'JOHOR BAHRU', 'JOHOR BAHRU', 'Jalan Wong Ah Fook', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  makeLand(33, 20, 'IPOH', 'IPOH', 'Jln Sultan Iskandar Shah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  { idx: 34, type: 'decision', name: 'KEPUTUSAN', boardLabel: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  { idx: 35, deedNo: 26, type: 'plantation', name: 'LADANG NENAS', boardLabel: 'L. NENAS', street: 'Pineapple Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🍍' },
+  { idx: 36, type: 'tax', name: 'CUKAI TAKSIRAN', boardLabel: 'C. TAKSIRAN', street: 'Assessment Tax', amount: 700, icon: '🏛️' },
+  { idx: 37, deedNo: 24, type: 'utility', name: 'BEKALAN ELEKTRIK', boardLabel: 'B. ELEKTRIK', street: 'Electricity Supply', price: 1000, mortgage: 500, interest: 100, icon: '⚡' },
+  makeLand(38, 21, 'GEORGETOWN', 'GEORGETOWN', 'Jalan Penang', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300),
+  makeLand(39, 22, 'KUALA LUMPUR', 'K. LUMPUR', 'Jln Tuanku Abdul Rahman', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300)
 ];
 
 const DECISION_CARDS = [
@@ -878,20 +946,20 @@ const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_ROOT = 'saidina-extreme-v1';
+const TOPIC_ROOT = 'saidina-extreme-v11';
 
 // =========================================================================
 // 2. SESSION & NETWORK VARIABLES
 // =========================================================================
 const myId = 'sd_' + Math.random().toString(36).slice(2, 10);
-let mode = null;       // 'online' | 'solo'
-let myRole = null;     // 'host' | 'guest' | 'solo'
+let mode = null;
+let myRole = null;
 let client = null;
 let activeBrokerIdx = 0;
 let roomCode = '';
 let hostPassHash = '';
 let guestPassHash = '';
-let lobbyPlayers = []; // [{ id, name, color }]
+let lobbyPlayers = [];
 let selectedHostColor = 'biru';
 let selectedGuestColor = 'merah';
 let connectTimer = null;
@@ -899,11 +967,15 @@ let lobbyCheckTimer = null;
 let lobbyValidated = false;
 let isLeaving = false;
 let modalClosable = true;
+let activeModalKind = null;
 let lastSeenCardUid = null;
 let lastSeenTradeUid = null;
+let lastSeenRentUid = null;
+let selectedBuyQty = 1;
+let selectedSellQty = 1;
 const processedActions = new Set();
 
-let G = null; // Authoritative Game State
+let G = null;
 
 // =========================================================================
 // 3. INIT LOBBY & BOARD DOM
@@ -984,14 +1056,14 @@ function showGameBanner(msg, type = 'info') {
 }
 
 function tileGridPos(idx) {
-  if (idx === 0) return { row: 11, col: 11 };
-  if (idx <= 9) return { row: 11, col: 11 - idx };
-  if (idx === 10) return { row: 11, col: 1 };
-  if (idx <= 19) return { row: 21 - idx, col: 1 };
-  if (idx === 20) return { row: 1, col: 1 };
-  if (idx <= 29) return { row: 1, col: idx - 19 };
-  if (idx === 30) return { row: 1, col: 11 };
-  return { row: idx - 29, col: 11 };
+  if (idx === 0) return { row: 11, col: 11, cls: 'corner-tile corner-0' };
+  if (idx <= 9) return { row: 11, col: 11 - idx, cls: 'side-bottom' };
+  if (idx === 10) return { row: 11, col: 1, cls: 'corner-tile corner-10' };
+  if (idx <= 19) return { row: 21 - idx, col: 1, cls: 'side-left' };
+  if (idx === 20) return { row: 1, col: 1, cls: 'corner-tile corner-20' };
+  if (idx <= 29) return { row: 1, col: idx - 19, cls: 'side-top' };
+  if (idx === 30) return { row: 1, col: 11, cls: 'corner-tile corner-30' };
+  return { row: idx - 29, col: 11, cls: 'side-right' };
 }
 
 function buildBoardDOM() {
@@ -1001,37 +1073,38 @@ function buildBoardDOM() {
     const el = document.createElement('div');
     const isCorner = [0, 10, 20, 30].includes(t.idx);
     el.id = `tile_${t.idx}`;
-    el.className = 'tile' + (isCorner ? ' corner-tile' : '');
+    el.className = `tile ${pos.cls}`;
     el.style.gridRow = pos.row;
     el.style.gridColumn = pos.col;
     el.onclick = () => openTileModal(t.idx);
 
+    const lbl = t.boardLabel || t.name;
+    let innerHtml = '';
     if (t.type === 'land') {
       const gm = GROUP_META[t.group];
-      el.innerHTML = `
+      innerHtml = `
         <div id="cbar_${t.idx}" class="color-bar" style="background:${gm.bg};"></div>
-        <div class="tile-name">${t.name}</div>
+        <div class="tile-name">${esc(lbl)}</div>
         <div class="tile-price">RM${t.price}</div>
         <div id="owner_${t.idx}" class="owner-strip"></div>
-        <div id="tok_${t.idx}" class="tokens-layer"></div>
       `;
     } else if (isCorner) {
-      el.innerHTML = `
+      innerHtml = `
         <div class="tile-icon">${t.icon}</div>
-        <div class="tile-name">${t.name}</div>
-        <div class="tile-price">${t.sub || ''}</div>
-        <div id="tok_${t.idx}" class="tokens-layer"></div>
+        <div class="tile-name">${esc(lbl)}</div>
+        <div class="tile-price">${esc(t.sub || '')}</div>
       `;
     } else {
       const pTxt = t.price ? `RM${t.price}` : (t.amount ? `RM${t.amount}` : '');
-      el.innerHTML = `
-        <div class="tile-name" style="margin-top:2px;">${t.name}</div>
+      innerHtml = `
+        <div class="tile-name" style="margin-top:2px;">${esc(lbl)}</div>
         <div class="tile-icon">${t.icon}</div>
         <div class="tile-price">${pTxt}</div>
         <div id="owner_${t.idx}" class="owner-strip"></div>
-        <div id="tok_${t.idx}" class="tokens-layer"></div>
       `;
     }
+
+    el.innerHTML = `<div class="tile-inner">${innerHtml}</div><div id="tok_${t.idx}" class="tokens-layer"></div>`;
     grid.appendChild(el);
   });
 }
@@ -1141,12 +1214,11 @@ function connectHost(brokerIdx) {
     try { data = JSON.parse(raw); } catch (_) { return; }
 
     if (t.startsWith(topic('join/'))) {
-      if (G) return; // Game already started
+      if (G) return;
       if (data.passHash !== hostPassHash) return;
       if (lobbyPlayers.some(p => p.id === data.id)) return;
       if (lobbyPlayers.length >= 6) return;
 
-      // Auto-assign free color if chosen color already taken
       let chosenColor = data.color;
       if (lobbyPlayers.some(p => p.color === chosenColor)) {
         const free = PLAYER_COLORS.find(c => !lobbyPlayers.some(p => p.color === c.id));
@@ -1387,13 +1459,14 @@ function initGameState(plist) {
 
   G = {
     version: 1,
-    phase: 'ROLL_OFF', // ROLL_OFF | PRE_ROLL | BUY_DECISION | DEBT | END_TURN | GAME_OVER
+    phase: 'ROLL_OFF', // ROLL_OFF | PRE_ROLL | BUY_DECISION | PAY_RENT | DEBT | END_TURN | GAME_OVER
     players: plist.map(p => ({
       id: p.id,
       name: p.name,
       color: p.color,
       cash: 10000,
       pos: 0,
+      lap: 1,
       inJail: false,
       jailTurns: 0,
       bankrupt: false,
@@ -1403,15 +1476,18 @@ function initGameState(plist) {
     dice: [1, 1],
     doublesCount: 0,
     hasExtraRoll: false,
+    buildableTile: null,
+    hotelEligibleThisLanding: false,
     bank: { houses: 30, hotels: 12 },
     props,
     deck: shuffle(DECISION_CARDS.map(c => c.id)),
     pendingBuyTile: null,
+    pendingRent: null,   // { uid, payerId, ownerId, tileIdx, amount, detail }
     pendingDebt: null,   // { debtorId, creditorId: 'BANK'|playerId, amount, reason }
     pendingTrade: null,  // { uid, fromId, toId, offerProps:[], offerCash:0, reqProps:[], reqCash:0 }
     lastCard: null,      // { uid, cardId, playerName }
     winnerId: null,
-    logs: [{ msg: 'Permainan SAIDINA EXTREME dimulakan! Semua pemain bermula dengan RM10,000. Baling dadu untuk tentukan giliran pertama.', cls: 'good' }]
+    logs: [{ msg: 'Permainan SAIDINA EXTREME dimulakan! Pusingan 1 tiada pembelian tanah & sewa (bermula Pusingan 2). Baling dadu untuk tentukan giliran.', cls: 'good' }]
   };
 }
 
@@ -1442,6 +1518,7 @@ function getCurrentActorIdForSolo(act) {
     return next ? next.id : G.players[0].id;
   }
   if (act.type === 'trade_respond' && G.pendingTrade) return G.pendingTrade.toId;
+  if (act.type === 'confirm_pay_rent' && G.pendingRent) return G.pendingRent.payerId;
   if (G.pendingDebt) return G.pendingDebt.debtorId;
   return G.players[G.turnIdx].id;
 }
@@ -1451,7 +1528,7 @@ function getCurrentActorIdForSolo(act) {
 // =========================================================================
 function addLog(msg, cls = '') {
   G.logs.unshift({ msg, cls });
-  if (G.logs.length > 45) G.logs.pop();
+  if (G.logs.length > 50) G.logs.pop();
 }
 
 function getPlayer(id) { return G.players.find(p => p.id === id); }
@@ -1470,26 +1547,27 @@ function groupHasBuildings(group) {
   return groupTiles(group).some(t => G.props[t.idx].houses > 0 || G.props[t.idx].hotel);
 }
 
-function calcRent(tileIdx) {
+function calcRentInfo(tileIdx) {
   const t = BOARD[tileIdx];
   const ps = G.props[tileIdx];
-  if (!ps || !ps.ownerId || ps.mortgaged) return 0;
+  if (!ps || !ps.ownerId || ps.mortgaged) return { amount: 0, detail: 'Digadai' };
 
   if (t.type === 'land') {
-    if (ps.hotel) return t.rentHotel;
-    if (ps.houses > 0) return t.rentHouse[ps.houses - 1];
+    if (ps.hotel) return { amount: t.rentHotel, detail: '1 Hotel' };
+    if (ps.houses > 0) return { amount: t.rentHouse[ps.houses - 1], detail: `${ps.houses} Rumah` };
     const ownedInGroup = groupTiles(t.group).filter(x => G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
-    return t.rentLand[Math.max(0, Math.min(ownedInGroup - 1, t.rentLand.length - 1))];
+    const idx = Math.max(0, Math.min(ownedInGroup - 1, t.rentLand.length - 1));
+    return { amount: t.rentLand[idx], detail: `${ownedInGroup} Tanah warna sama` };
   }
   if (t.type === 'utility') {
     const cnt = BOARD.filter(x => x.type === 'utility' && G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
-    return cnt >= 2 ? 450 : 180;
+    return { amount: cnt >= 2 ? 450 : 180, detail: `${cnt} Kemudahan dimiliki` };
   }
   if (t.type === 'plantation') {
     const cnt = BOARD.filter(x => x.type === 'plantation' && G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
-    return [180, 350, 700, 1400][Math.max(0, Math.min(cnt - 1, 3))];
+    return { amount: [180, 350, 700, 1400][Math.max(0, Math.min(cnt - 1, 3))], detail: `${cnt} Ladang dimiliki` };
   }
-  return 0;
+  return { amount: 0, detail: '' };
 }
 
 function handlePlayerAction(actorId, act) {
@@ -1506,7 +1584,6 @@ function handlePlayerAction(actorId, act) {
     addLog(`🎲 ${actor.name} membaling ${d1} + ${d2} = ${d1 + d2} untuk undian giliran.`);
 
     if (G.players.every(p => p.rollOff !== null)) {
-      // Sort highest first (small random jitter for ties)
       G.players.forEach(p => { p._tie = Math.random(); });
       G.players.sort((a, b) => (b.rollOff - a.rollOff) || (b._tie - a._tie));
       G.players.forEach(p => delete p._tie);
@@ -1525,7 +1602,6 @@ function handlePlayerAction(actorId, act) {
     const fromP = getPlayer(tr.fromId);
     const toP = getPlayer(tr.toId);
     if (act.accept) {
-      // Validate again
       const ok = fromP.cash >= tr.offerCash && toP.cash >= tr.reqCash
         && tr.offerProps.every(i => G.props[i].ownerId === fromP.id && G.props[i].houses === 0 && !G.props[i].hotel)
         && tr.reqProps.every(i => G.props[i].ownerId === toP.id && G.props[i].houses === 0 && !G.props[i].hotel);
@@ -1555,10 +1631,29 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // Block other actions while trade popup pending
   if (G.pendingTrade) return;
 
-  // 3) ASSET MANAGEMENT (Allowed for current player or debtor during their turn)
+  // 3) CONFIRM PAY RENT POPUP
+  if (G.phase === 'PAY_RENT') {
+    if (act.type !== 'confirm_pay_rent' || !G.pendingRent || G.pendingRent.payerId !== actorId) return;
+    const pr = G.pendingRent;
+    const owner = getPlayer(pr.ownerId);
+    const t = BOARD[pr.tileIdx];
+    G.pendingRent = null;
+
+    if (actor.cash >= pr.amount) {
+      actor.cash -= pr.amount;
+      if (owner && !owner.bankrupt) owner.cash += pr.amount;
+      addLog(`💸 ${actor.name} membayar sewa RM${pr.amount.toLocaleString()} kepada ${owner.name} (${t.name} • ${pr.detail}).`, 'bad');
+      finishResolutionAfterAction();
+    } else {
+      chargePlayer(actor, pr.ownerId, pr.amount, `Sewa ${t.name}`);
+    }
+    syncState();
+    return;
+  }
+
+  // 4) ASSET MANAGEMENT (Build strictly on landed tile; Sell/Mortgage/Redeem on own turn or debt)
   const canManage = (curPlayer().id === actorId) || (G.pendingDebt && G.pendingDebt.debtorId === actorId);
   if (canManage && ['build_house','sell_house','build_hotel','sell_hotel','mortgage','redeem'].includes(act.type)) {
     handleAssetAction(actor, act);
@@ -1566,7 +1661,7 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // 4) DEBT RESOLUTION
+  // 5) DEBT RESOLUTION
   if (G.phase === 'DEBT') {
     if (!G.pendingDebt || G.pendingDebt.debtorId !== actorId) return;
     if (act.type === 'pay_debt') {
@@ -1576,7 +1671,7 @@ function handlePlayerAction(actorId, act) {
         const cred = getPlayer(G.pendingDebt.creditorId);
         if (cred && !cred.bankrupt) cred.cash += G.pendingDebt.amount;
       }
-      addLog(`✅ ${actor.name} melunaskan hutang RM${G.pendingDebt.amount} (${G.pendingDebt.reason}).`, 'good');
+      addLog(`✅ ${actor.name} melunaskan hutang RM${G.pendingDebt.amount.toLocaleString()} (${G.pendingDebt.reason}).`, 'good');
       G.pendingDebt = null;
       finishResolutionAfterAction();
       syncState();
@@ -1589,12 +1684,12 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // From here on, only current turn player can act
+  // Only current player below
   if (curPlayer().id !== actorId) return;
 
-  // 5) PROPOSE BARTER (Strictly PRE_ROLL before rolling dice)
+  // 6) PROPOSE BARTER (Strictly PRE_ROLL before rolling dice & not mid-jail-rolls)
   if (act.type === 'trade_propose') {
-    if (G.phase !== 'PRE_ROLL') return;
+    if (G.phase !== 'PRE_ROLL' || actor.jailTurns > 0) return;
     const target = getPlayer(act.toId);
     if (!target || target.bankrupt || target.id === actor.id) return;
     const offerCash = Math.max(0, Math.floor(Number(act.offerCash) || 0));
@@ -1618,56 +1713,57 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // 6) PAY JAIL BAIL (RM400) BEFORE ROLLING
+  // 7) PAY JAIL BAIL (RM400) — Frees player & ENDS TURN (cannot move this turn)
   if (act.type === 'pay_jail_bail') {
-    if (G.phase !== 'PRE_ROLL' || !actor.inJail || actor.cash < 400) return;
+    if (G.phase !== 'PRE_ROLL' || !actor.inJail || actor.jailTurns > 0 || actor.cash < 400) return;
     actor.cash -= 400;
     actor.inJail = false;
     actor.jailTurns = 0;
-    addLog(`🔓 ${actor.name} membayar denda RM400 untuk keluar dari Penjara! Sila baling dadu.`, 'good');
+    G.hasExtraRoll = false;
+    G.phase = 'END_TURN';
+    addLog(`🔓 ${actor.name} membayar denda RM400 dan BEBAS dari Penjara! Giliran tamat (mula bergerak pada giliran seterusnya).`, 'good');
     syncState();
     return;
   }
 
-  // 7) ROLL DICE
+  // 8) ROLL DICE
   if (act.type === 'roll_dice') {
     if (G.phase !== 'PRE_ROLL') return;
+    G.buildableTile = null;
+    G.hotelEligibleThisLanding = false;
+
     const d1 = randDie(), d2 = randDie();
     const total = d1 + d2;
     const isDouble = d1 === d2;
     G.dice = [d1, d2];
 
-    // If inside Jail
+    // --- JAIL FLOW: Must finish up to 3 rolls in THIS turn; exiting jail ends turn (no movement) ---
     if (actor.inJail) {
       if (isDouble) {
         actor.inJail = false;
         actor.jailTurns = 0;
         G.hasExtraRoll = false;
-        addLog(`🎲 ${actor.name} dapat DOUBLE (${d1}+${d2}) dan bebas dari Penjara! Bergerak ${total} petak.`, 'good');
-        movePlayerSteps(actor, total, true);
+        G.phase = 'END_TURN';
+        addLog(`🎲 ${actor.name} dapat DOUBLE (${d1}+${d2}) pada percubaan keluar Penjara — BEBAS! Giliran tamat (mula bergerak pada pusingan seterusnya).`, 'good');
       } else {
         actor.jailTurns += 1;
-        if (actor.jailTurns >= 3) {
+        if (actor.jailTurns < 3) {
+          addLog(`⛓️ ${actor.name} baling ${d1}+${d2} (Percubaan ${actor.jailTurns}/3). Teruskan baling sehingga 3 kali atau dapat double.`);
+          G.phase = 'PRE_ROLL';
+        } else {
           actor.inJail = false;
           actor.jailTurns = 0;
-          addLog(`⛓️ ${actor.name} gagal dapat double (percubaan ke-3). Wajib bayar RM400 dan keluar bergerak ${total} petak.`, 'bad');
-          chargePlayer(actor, 'BANK', 400, 'Denda keluar Penjara (3 giliran)');
-          if (G.phase !== 'DEBT') {
-            movePlayerSteps(actor, total, true);
-          } else {
-            // Still move them out onto board
-            actor.pos = (actor.pos + total) % 40;
-          }
-        } else {
-          addLog(`⛓️ ${actor.name} baling ${d1}+${d2}. Masih dalam Penjara (${actor.jailTurns}/3).`);
-          G.phase = 'END_TURN';
+          G.hasExtraRoll = false;
+          addLog(`⛓️ ${actor.name} gagal dapat double selepas 3 kali baling (${d1}+${d2}). Bayar denda RM400 untuk keluar Penjara (mula bergerak pusingan seterusnya).`, 'bad');
+          chargePlayer(actor, 'BANK', 400, 'Denda keluar Penjara (gagal 3x double)');
+          if (G.phase !== 'DEBT') G.phase = 'END_TURN';
         }
       }
       syncState();
       return;
     }
 
-    // Normal roll
+    // --- NORMAL BOARD ROLL ---
     if (isDouble) {
       G.doublesCount += 1;
       if (G.doublesCount >= 3) {
@@ -1677,18 +1773,20 @@ function handlePlayerAction(actorId, act) {
         return;
       }
       G.hasExtraRoll = true;
-      addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — dapat baling sekali lagi selepas petak ini!`, 'good');
+      addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — tidak boleh beli/bayar sewa pada balingan double. Baling sekali lagi!`, 'good');
+      movePlayerSteps(actor, total, true, { isDoubleMove: true, fromDecisionCard: false });
     } else {
       G.hasExtraRoll = false;
+      G.doublesCount = 0;
       addLog(`🎲 ${actor.name} baling ${d1} + ${d2} = ${total}.`);
+      movePlayerSteps(actor, total, true, { isDoubleMove: false, fromDecisionCard: false });
     }
 
-    movePlayerSteps(actor, total, true);
     syncState();
     return;
   }
 
-  // 8) BUY / SKIP PROPERTY
+  // 9) BUY / SKIP PROPERTY
   if (act.type === 'buy_property') {
     if (G.phase !== 'BUY_DECISION' || G.pendingBuyTile === null) return;
     const t = BOARD[G.pendingBuyTile];
@@ -1697,7 +1795,7 @@ function handlePlayerAction(actorId, act) {
     actor.cash -= t.price;
     ps.ownerId = actor.id;
     G.pendingBuyTile = null;
-    addLog(`🏡 ${actor.name} membeli ${t.name} dengan harga RM${t.price}.`, 'good');
+    addLog(`🏡 ${actor.name} membeli ${t.name} dengan harga RM${t.price.toLocaleString()}.`, 'good');
     finishResolutionAfterAction();
     syncState();
     return;
@@ -1713,7 +1811,7 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // 9) END TURN
+  // 10) END TURN
   if (act.type === 'end_turn') {
     if (G.phase !== 'END_TURN') return;
     advanceTurn();
@@ -1727,26 +1825,42 @@ function sendToJail(player) {
   player.jailTurns = 0;
   G.doublesCount = 0;
   G.hasExtraRoll = false;
+  G.buildableTile = null;
+  G.hotelEligibleThisLanding = false;
   G.pendingBuyTile = null;
   G.phase = 'END_TURN';
 }
 
-function movePlayerSteps(player, steps, collectStart) {
+function movePlayerSteps(player, steps, collectStart, opts = {}) {
   const oldPos = player.pos;
   let newPos = (oldPos + steps) % 40;
   if (newPos < 0) newPos += 40;
 
-  if (collectStart && steps > 0 && (oldPos + steps >= 40)) {
-    player.cash += 1400;
-    addLog(`🏁 ${player.name} melepasi/berhenti di MULA — terima RM1,400!`, 'good');
+  if (steps > 0 && (oldPos + steps >= 40)) {
+    player.lap += 1;
+    if (collectStart) {
+      player.cash += 1400;
+      addLog(`🏁 ${player.name} melepasi/berhenti di MULA (Masuk Pusingan ${player.lap}) — terima RM1,400!`, 'good');
+    } else {
+      addLog(`🏁 ${player.name} masuk Pusingan ${player.lap}!`, 'good');
+    }
   }
 
   player.pos = newPos;
-  resolveLandingTile(player);
+  resolveLandingTile(player, opts);
 }
 
-function resolveLandingTile(player) {
+function resolveLandingTile(player, opts = {}) {
   const t = BOARD[player.pos];
+  const isDoubleMove = !!opts.isDoubleMove;
+  const fromDecisionCard = !!opts.fromDecisionCard;
+
+  // RULE: Selepas bergerak daripada Kad Keputusan -> tiada lagi urusan beli/sewa/bina
+  if (fromDecisionCard) {
+    addLog(`ℹ️ ${player.name} mendarat di ${t.name} (hasil Kad Keputusan — tiada pembelian tanah atau bayaran sewa).`);
+    finishResolutionAfterAction();
+    return;
+  }
 
   if (t.type === 'start' || t.type === 'jail') {
     if (t.type === 'jail') addLog(`${player.name} cuma melawat di Penjara.`);
@@ -1774,35 +1888,80 @@ function resolveLandingTile(player) {
 
   // Buyable: land / utility / plantation
   const ps = G.props[t.idx];
+
+  // RULE: Pusingan 1 tiada pembelian tanah & sewa
+  if (player.lap < 2) {
+    addLog(`ℹ️ ${player.name} berhenti di ${t.name} (Pusingan 1 — tiada pembelian tanah atau sewa lagi).`);
+    finishResolutionAfterAction();
+    return;
+  }
+
+  // RULE: Balingan double tidak boleh beli tanah / tidak dikenakan sewa / tidak bina aset
+  if (isDoubleMove) {
+    addLog(`🎲 ${player.name} singgah di ${t.name} (balingan DOUBLE — tiada pembelian/sewa). Sila baling seterusnya.`);
+    finishResolutionAfterAction();
+    return;
+  }
+
+  // Unowned property -> Buy Decision
   if (ps.ownerId === null) {
     G.pendingBuyTile = t.idx;
     G.phase = 'BUY_DECISION';
     return;
   }
 
+  // Own property -> Eligible to build house / hotel on THIS tile
   if (ps.ownerId === player.id) {
-    addLog(`${player.name} berhenti di hartanah sendiri (${t.name}).`);
+    if (t.type === 'land' && ownsFullGroup(player.id, t.group) && !groupHasMortgage(t.group)) {
+      G.buildableTile = t.idx;
+      G.hotelEligibleThisLanding = (ps.houses === 4 && !ps.hotel);
+      if (G.hotelEligibleThisLanding) {
+        addLog(`🏨 ${player.name} berhenti di tanah sendiri (${t.name} — 4 rumah). Layak naik taraf ke HOTEL!`, 'good');
+      } else if (!ps.hotel) {
+        addLog(`🏗️ ${player.name} berhenti di tanah sendiri (${t.name}). Anda boleh bina rumah sekarang!`, 'good');
+      } else {
+        addLog(`${player.name} berhenti di ${t.name} (sudah mempunyai Hotel).`);
+      }
+    } else {
+      addLog(`${player.name} berhenti di hartanah sendiri (${t.name}).`);
+    }
     finishResolutionAfterAction();
     return;
   }
 
+  // Rival property — mortgaged
   if (ps.mortgaged) {
     addLog(`${player.name} berhenti di ${t.name}, tetapi tanah sedang digadai (tiada sewa).`);
     finishResolutionAfterAction();
     return;
   }
 
+  // RULE: Owner berada di petak tanah yang sama -> tiada sewa!
   const owner = getPlayer(ps.ownerId);
-  const rent = calcRent(t.idx);
-  addLog(`💰 ${player.name} berhenti di ${t.name} milik ${owner.name} — sewa RM${rent}.`, 'bad');
-  chargePlayer(player, owner.id, rent, `Sewa ${t.name}`);
-  if (G.phase !== 'DEBT') finishResolutionAfterAction();
+  if (owner && !owner.bankrupt && owner.pos === t.idx) {
+    addLog(`🤝 ${player.name} berhenti di ${t.name}, tetapi pemilik (${owner.name}) berada di petak yang sama — tiada sewa dikenakan!`, 'good');
+    finishResolutionAfterAction();
+    return;
+  }
+
+  // RULE: Popup Bayar Sewa
+  const rentInfo = calcRentInfo(t.idx);
+  G.pendingRent = {
+    uid: 'rent_' + Date.now() + '_' + t.idx,
+    payerId: player.id,
+    ownerId: owner.id,
+    tileIdx: t.idx,
+    amount: rentInfo.amount,
+    detail: rentInfo.detail
+  };
+  G.phase = 'PAY_RENT';
+  addLog(`💰 ${player.name} berhenti di ${t.name} milik ${owner.name} — perlu bayar sewa RM${rentInfo.amount.toLocaleString()} (${rentInfo.detail}).`, 'bad');
 }
 
 function drawDecisionCard(player) {
   if (G.deck.length === 0) G.deck = shuffle(DECISION_CARDS.map(c => c.id));
   const cardId = G.deck.shift();
-  G.deck.push(cardId); // Return to bottom of deck
+  G.deck.push(cardId);
   const card = DECISION_CARDS.find(c => c.id === cardId);
 
   G.lastCard = { uid: 'c_' + Date.now() + '_' + cardId, cardId, playerName: player.name };
@@ -1818,10 +1977,13 @@ function drawDecisionCard(player) {
     sendToJail(player);
   } else if (card.kind === 'goto_start') {
     player.pos = 0;
+    player.lap += 1;
     player.cash += card.amount;
+    addLog(`🏁 ${player.name} terus ke MULA (Masuk Pusingan ${player.lap}) & terima RM${card.amount}!`, 'good');
     finishResolutionAfterAction();
   } else if (card.kind === 'move') {
-    movePlayerSteps(player, card.steps, card.steps > 0);
+    // Move via decision card -> no land purchase / no rent upon landing
+    movePlayerSteps(player, card.steps, card.steps > 0, { fromDecisionCard: true });
   } else if (card.kind === 'repairs') {
     let hCnt = 0, htCnt = 0;
     Object.values(G.props).forEach(ps => {
@@ -1832,7 +1994,7 @@ function drawDecisionCard(player) {
     });
     const total = hCnt * card.house + htCnt * card.hotel;
     if (total > 0) {
-      addLog(`🔧 Jumlah bayaran bangunan ${player.name}: ${hCnt} rumah + ${htCnt} hotel = RM${total}.`, 'bad');
+      addLog(`🔧 Jumlah bayaran bangunan ${player.name}: ${hCnt} rumah + ${htCnt} hotel = RM${total.toLocaleString()}.`, 'bad');
       chargePlayer(player, 'BANK', total, card.ms);
       if (G.phase !== 'DEBT') finishResolutionAfterAction();
     } else {
@@ -1849,7 +2011,7 @@ function drawDecisionCard(player) {
       }
     });
     player.cash += collected;
-    addLog(`💵 ${player.name} mengutip jumlah komisen RM${collected} daripada pemain lain.`, 'good');
+    addLog(`💵 ${player.name} mengutip jumlah komisen RM${collected.toLocaleString()} daripada pemain lain.`, 'good');
     finishResolutionAfterAction();
   }
 }
@@ -1864,12 +2026,12 @@ function chargePlayer(debtor, creditorId, amount, reason) {
   } else {
     G.pendingDebt = { debtorId: debtor.id, creditorId, amount, reason };
     G.phase = 'DEBT';
-    addLog(`⚠️ ${debtor.name} tidak cukup tunai (perlu RM${amount}). Gadai tanah/jual bangunan atau isytihar bankrap!`, 'bad');
+    addLog(`⚠️ ${debtor.name} tidak cukup tunai (perlu RM${amount.toLocaleString()}). Gadai tanah/jual bangunan atau isytihar bankrap!`, 'bad');
   }
 }
 
 function finishResolutionAfterAction() {
-  if (G.phase === 'DEBT' || G.phase === 'GAME_OVER') return;
+  if (G.phase === 'DEBT' || G.phase === 'GAME_OVER' || G.phase === 'PAY_RENT') return;
   const p = curPlayer();
   if (G.hasExtraRoll && !p.inJail && !p.bankrupt) {
     G.hasExtraRoll = false;
@@ -1882,7 +2044,10 @@ function finishResolutionAfterAction() {
 function advanceTurn() {
   G.doublesCount = 0;
   G.hasExtraRoll = false;
+  G.buildableTile = null;
+  G.hotelEligibleThisLanding = false;
   G.pendingBuyTile = null;
+  G.pendingRent = null;
   const total = G.players.length;
   for (let step = 1; step <= total; step++) {
     const nextIdx = (G.turnIdx + step) % total;
@@ -1906,12 +2071,12 @@ function executeBankruptcy(debtor, creditorId) {
     if (ps.ownerId === debtor.id) {
       const t = BOARD[idx];
       if (ps.houses > 0) {
-        liquidated += Math.floor((ps.houses * t.houseCost) / 2);
+        liquidated += ps.houses * t.houseCost;
         G.bank.houses += ps.houses;
         ps.houses = 0;
       }
       if (ps.hotel) {
-        liquidated += Math.floor((5 * t.houseCost) / 2);
+        liquidated += 5 * t.houseCost;
         G.bank.hotels += 1;
         ps.hotel = false;
       }
@@ -1926,7 +2091,7 @@ function executeBankruptcy(debtor, creditorId) {
 
   if (cred && !cred.bankrupt) {
     cred.cash += Math.max(0, liquidated);
-    addLog(`💀 ${debtor.name} BANKRAP! Semua aset & baki RM${Math.max(0, liquidated)} diserahkan kepada ${cred.name}.`, 'bad');
+    addLog(`💀 ${debtor.name} BANKRAP! Semua aset & baki RM${Math.max(0, liquidated).toLocaleString()} diserahkan kepada ${cred.name}.`, 'bad');
   } else {
     addLog(`💀 ${debtor.name} BANKRAP kepada Bank! Semua tanah kembali dibuka untuk dibeli.`, 'bad');
   }
@@ -1951,33 +2116,41 @@ function handleAssetAction(actor, act) {
 
   if (act.type === 'build_house') {
     if (t.type !== 'land') return;
+    if (G.buildableTile !== idx) return; // Wajib landing di tanah sendiri dahulu
     if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
     if (ps.hotel || ps.houses >= 4) return;
-    if (G.bank.houses <= 0 || actor.cash < t.houseCost) return;
-    actor.cash -= t.houseCost;
-    ps.houses += 1;
-    G.bank.houses -= 1;
-    addLog(`🏠 ${actor.name} membina rumah ke-${ps.houses} di ${t.name} (RM${t.houseCost}).`, 'good');
+    const qty = Math.floor(Number(act.qty) || 1);
+    if (qty < 1 || ps.houses + qty > 4) return;
+    if (G.bank.houses < qty || actor.cash < t.houseCost * qty) return;
+
+    actor.cash -= t.houseCost * qty;
+    ps.houses += qty;
+    G.bank.houses -= qty;
+    addLog(`🏠 ${actor.name} membina ${qty} rumah di ${t.name} (Jumlah: ${ps.houses}/4 • RM${(t.houseCost * qty).toLocaleString()}).`, 'good');
   } else if (act.type === 'sell_house') {
     if (t.type !== 'land' || ps.houses <= 0) return;
-    const refund = Math.floor(t.houseCost / 2);
-    ps.houses -= 1;
-    G.bank.houses += 1;
+    const qty = Math.min(ps.houses, Math.max(1, Math.floor(Number(act.qty) || 1)));
+    const refund = t.houseCost * qty; // Harga jual sama dengan harga beli!
+    ps.houses -= qty;
+    G.bank.houses += qty;
     actor.cash += refund;
-    addLog(`🔨 ${actor.name} menjual 1 rumah di ${t.name} (+RM${refund}).`);
+    if (G.buildableTile === idx && ps.houses < 4) G.hotelEligibleThisLanding = false;
+    addLog(`🔨 ${actor.name} menjual ${qty} rumah di ${t.name} (+RM${refund.toLocaleString()}, harga beli penuh).`);
   } else if (act.type === 'build_hotel') {
     if (t.type !== 'land') return;
+    // Syarat: wajib landing di tapak ini & tapak ini sudah lengkap 4 rumah sejak pusingan sebelumnya
+    if (G.buildableTile !== idx || !G.hotelEligibleThisLanding) return;
     if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
-    // Rule: setiap tanah dalam kumpulan warna mesti lengkap 4 rumah dulu
-    const allReady = groupTiles(t.group).every(x => G.props[x.idx].houses === 4 || G.props[x.idx].hotel);
-    if (!allReady || ps.hotel || ps.houses !== 4) return;
+    if (ps.hotel || ps.houses !== 4) return;
     if (G.bank.hotels <= 0 || actor.cash < t.houseCost) return;
+
     actor.cash -= t.houseCost;
     ps.houses = 0;
     ps.hotel = true;
     G.bank.houses += 4;
     G.bank.hotels -= 1;
-    addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (RM${t.houseCost})!`, 'good');
+    G.hotelEligibleThisLanding = false;
+    addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (4 rumah dilepaskan + RM${t.houseCost.toLocaleString()})!`, 'good');
   } else if (act.type === 'sell_hotel') {
     if (t.type !== 'land' || !ps.hotel) return;
     ps.hotel = false;
@@ -1985,27 +2158,27 @@ function handleAssetAction(actor, act) {
     if (G.bank.houses >= 4) {
       ps.houses = 4;
       G.bank.houses -= 4;
-      const refund = Math.floor(t.houseCost / 2);
+      const refund = t.houseCost; // Harga penuh upgrade hotel
       actor.cash += refund;
-      addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund}).`);
+      addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund.toLocaleString()}).`);
     } else {
-      const refund = Math.floor((5 * t.houseCost) / 2);
+      const refund = 5 * t.houseCost;
       actor.cash += refund;
-      addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund}).`);
+      addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund.toLocaleString()}).`);
     }
   } else if (act.type === 'mortgage') {
     if (ps.mortgaged) return;
     if (t.type === 'land' && groupHasBuildings(t.group)) return;
     ps.mortgaged = true;
     actor.cash += t.mortgage;
-    addLog(`🏦 ${actor.name} menggadai ${t.name} kepada Bank (+RM${t.mortgage}).`);
+    addLog(`🏦 ${actor.name} menggadai ${t.name} kepada Bank (+RM${t.mortgage.toLocaleString()}).`);
   } else if (act.type === 'redeem') {
     if (!ps.mortgaged) return;
     const cost = t.mortgage + t.interest;
     if (actor.cash < cost) return;
     actor.cash -= cost;
     ps.mortgaged = false;
-    addLog(`✅ ${actor.name} menebus gadaian ${t.name} (RM${cost} termasuk faedah).`, 'good');
+    addLog(`✅ ${actor.name} menebus gadaian ${t.name} (RM${cost.toLocaleString()} termasuk faedah).`, 'good');
   }
 }
 
@@ -2019,12 +2192,14 @@ function isMyTurnControl() {
     const me = getPlayer(myId);
     return me && me.rollOff === null;
   }
+  if (G.phase === 'PAY_RENT') return G.pendingRent && G.pendingRent.payerId === myId;
   if (G.phase === 'DEBT') return G.pendingDebt && G.pendingDebt.debtorId === myId;
   return curPlayer() && curPlayer().id === myId;
 }
 
 function activeActorId() {
   if (mode === 'solo') {
+    if (G.phase === 'PAY_RENT' && G.pendingRent) return G.pendingRent.payerId;
     if (G.phase === 'DEBT' && G.pendingDebt) return G.pendingDebt.debtorId;
     return curPlayer().id;
   }
@@ -2042,7 +2217,6 @@ function renderAll() {
 }
 
 function renderBoardTokensAndOwners() {
-  // Clear token layers
   BOARD.forEach(t => {
     const tokEl = document.getElementById(`tok_${t.idx}`);
     if (tokEl) tokEl.innerHTML = '';
@@ -2060,32 +2234,26 @@ function renderBoardTokensAndOwners() {
         if (cbar) {
           cbar.innerHTML = '';
           if (ps.hotel) {
-            const hp = document.createElement('span');
-            hp.className = 'hotel-pip';
-            cbar.appendChild(hp);
-          } else {
-            for (let i = 0; i < ps.houses; i++) {
-              const p = document.createElement('span');
-              p.className = 'house-pip';
-              cbar.appendChild(p);
-            }
+            cbar.innerHTML = `<span class="bld-badge bld-hotel">🏨</span>`;
+          } else if (ps.houses > 0) {
+            cbar.innerHTML = `<span class="bld-badge bld-house">🏠×${ps.houses}</span>`;
           }
         }
       }
     }
   });
 
-  // Draw player tokens
+  const activeId = (G.phase !== 'ROLL_OFF' && G.phase !== 'GAME_OVER' && curPlayer()) ? curPlayer().id : null;
   G.players.forEach(p => {
     if (p.bankrupt) return;
     const cm = getColorMeta(p.color);
     const tokEl = document.getElementById(`tok_${p.pos}`);
     if (!tokEl) return;
     const dot = document.createElement('div');
-    dot.className = 'board-token';
+    dot.className = 'board-token' + (p.id === activeId ? ' active-tok' : '');
     dot.style.background = cm.hex;
     dot.style.color = cm.text;
-    dot.title = p.name;
+    dot.title = `${p.name} (Pusingan ${p.lap})`;
     dot.textContent = p.name.charAt(0).toUpperCase();
     tokEl.appendChild(dot);
   });
@@ -2100,13 +2268,13 @@ function renderCenterStage() {
   const pill = document.getElementById('turnPill');
   if (G.phase === 'ROLL_OFF') {
     const pending = G.players.filter(p => p.rollOff === null).length;
-    pill.textContent = `Undian Giliran (${pending} pemain belum baling)`;
+    pill.textContent = `Undian Giliran (${pending} belum baling)`;
   } else if (G.phase === 'GAME_OVER') {
     const w = getPlayer(G.winnerId);
     pill.textContent = `👑 JUARA: ${w ? w.name : '-'}`;
   } else {
     const cp = curPlayer();
-    pill.textContent = `Giliran: ${cp.name}${cp.inJail ? ' (PENJARA)' : ''}`;
+    pill.textContent = `Giliran: ${cp.name} (P${cp.lap})${cp.inJail ? ' ⛓️' : ''}`;
   }
 }
 
@@ -2119,6 +2287,7 @@ function renderPlayersList() {
     const isActive = G.phase !== 'ROLL_OFF' && G.phase !== 'GAME_OVER' && idx === G.turnIdx;
     const div = document.createElement('div');
     div.className = 'p-box' + (isActive ? ' active' : '') + (p.bankrupt ? ' bankrupt' : '');
+    div.onclick = () => openPlayerAssetsModal(p.id);
     div.innerHTML = `
       <div class="p-head">
         <span class="token-dot" style="background:${cm.hex};"></span>
@@ -2127,7 +2296,10 @@ function renderPlayersList() {
         ${p.inJail ? '<span class="badge badge-jail">PENJARA</span>' : ''}
       </div>
       <div class="p-cash">RM ${p.cash.toLocaleString()}</div>
-      <div class="p-meta">${BOARD[p.pos].name} • ${propCount} Aset</div>
+      <div class="p-meta">
+        ${BOARD[p.pos].name} • ${propCount} Aset
+        <span class="badge badge-lap">P${p.lap}</span>
+      </div>
     `;
     box.appendChild(div);
   });
@@ -2176,14 +2348,29 @@ function renderActionPanel() {
     return;
   }
 
+  if (G.phase === 'PAY_RENT' && G.pendingRent) {
+    phaseTag.textContent = 'BAYAR SEWA';
+    const pr = G.pendingRent;
+    const payer = getPlayer(pr.payerId);
+    const owner = getPlayer(pr.ownerId);
+    const t = BOARD[pr.tileIdx];
+    showGameBanner(`💸 ${payer.name} perlu bayar sewa RM${pr.amount.toLocaleString()} kepada ${owner.name} (${t.name}).`, 'error');
+    if (canAct) {
+      panel.innerHTML = `<button class="btn btn-red full" onclick="openRentPopup()">💰 Buka Popup Bayar Sewa (RM${pr.amount.toLocaleString()})</button>`;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(payer.name)} membayar sewa kepada ${esc(owner.name)}...</div>`;
+    }
+    return;
+  }
+
   if (G.phase === 'DEBT' && G.pendingDebt) {
     phaseTag.textContent = 'SELESAI HUTANG';
     const deb = getPlayer(G.pendingDebt.debtorId);
-    showGameBanner(`⚠️ ${deb.name} perlu bayar RM${G.pendingDebt.amount} (${G.pendingDebt.reason}). Tunai semasa: RM${deb.cash}.`, 'error');
+    showGameBanner(`⚠️ ${deb.name} perlu bayar RM${G.pendingDebt.amount.toLocaleString()} (${G.pendingDebt.reason}). Tunai semasa: RM${deb.cash.toLocaleString()}.`, 'error');
     if (canAct) {
       const enough = deb.cash >= G.pendingDebt.amount;
       panel.innerHTML = `
-        <button class="btn btn-green full" ${enough ? '' : 'disabled'} onclick="sendAction({type:'pay_debt'})">Bayar Hutang RM${G.pendingDebt.amount}</button>
+        <button class="btn btn-green full" ${enough ? '' : 'disabled'} onclick="sendAction({type:'pay_debt'})">Bayar Hutang RM${G.pendingDebt.amount.toLocaleString()}</button>
         <button class="btn btn-sec" onclick="openManageModal()">Urus / Gadai Aset</button>
         <button class="btn btn-red" onclick="confirmBankrupt()">Isytihar Bankrap</button>
       `;
@@ -2194,17 +2381,30 @@ function renderActionPanel() {
   }
 
   if (G.phase === 'PRE_ROLL') {
-    phaseTag.textContent = G.doublesCount > 0 ? `BALING SEMULA (DOUBLE #${G.doublesCount})` : 'SEBELUM BALING';
+    if (cp.inJail) {
+      phaseTag.textContent = `DALAM PENJARA (${cp.jailTurns}/3)`;
+      showGameBanner(`⛓️ ${cp.name} dalam Penjara. Pusingan ini khusus untuk keluar sahaja (bayar RM400 atau habiskan 3x baling double).`, 'info');
+    } else {
+      phaseTag.textContent = G.doublesCount > 0 ? `BALING SEMULA (DOUBLE #${G.doublesCount})` : `PUSINGAN ${cp.lap} • SEBELUM BALING`;
+    }
+
     if (canAct) {
       let html = '';
       if (cp.inJail) {
-        html += `<button class="btn btn-amber full" ${cp.cash >= 400 ? '' : 'disabled'} onclick="sendAction({type:'pay_jail_bail'})">🔓 Bayar RM400 Keluar Penjara</button>`;
-        html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Cuba Baling Double (${cp.jailTurns + 1}/3)</button>`;
+        if (cp.jailTurns === 0) {
+          html += `<button class="btn btn-amber full" ${cp.cash >= 400 ? '' : 'disabled'} onclick="sendAction({type:'pay_jail_bail'})">🔓 Bayar RM400 Keluar Penjara</button>`;
+          html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Cuba Baling Double (Percubaan 1/3)</button>`;
+          html += `<button class="btn btn-amber" onclick="openBarterModal()">🤝 Barter</button>`;
+          html += `<button class="btn btn-sec" onclick="openManageModal()">🏗️ Urus Aset</button>`;
+        } else {
+          // Sedang habiskan 3 kali percubaan baling double
+          html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Teruskan Baling Double (Percubaan ${cp.jailTurns + 1}/3)</button>`;
+        }
       } else {
         html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Baling Dadu (${esc(cp.name)})</button>`;
+        html += `<button class="btn btn-amber" onclick="openBarterModal()">🤝 Barter</button>`;
+        html += `<button class="btn btn-sec" onclick="openManageModal()">🏗️ Urus Aset</button>`;
       }
-      html += `<button class="btn btn-amber" onclick="openBarterModal()">🤝 Barter</button>`;
-      html += `<button class="btn btn-sec" onclick="openManageModal()">🏗️ Urus Aset</button>`;
       panel.innerHTML = html;
     } else {
       panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(cp.name)} membaling dadu...</div>`;
@@ -2215,11 +2415,11 @@ function renderActionPanel() {
   if (G.phase === 'BUY_DECISION' && G.pendingBuyTile !== null) {
     const t = BOARD[G.pendingBuyTile];
     phaseTag.textContent = 'BELI HARTANAH';
-    showGameBanner(`🏡 ${cp.name} berhenti di ${t.name} (Harga: RM${t.price}).`, 'info');
+    showGameBanner(`🏡 ${cp.name} berhenti di ${t.name} (Harga: RM${t.price.toLocaleString()}).`, 'info');
     if (canAct) {
       const canBuy = cp.cash >= t.price;
       panel.innerHTML = `
-        <button class="btn btn-green" ${canBuy ? '' : 'disabled'} onclick="sendAction({type:'buy_property'})">Beli RM${t.price}</button>
+        <button class="btn btn-green" ${canBuy ? '' : 'disabled'} onclick="sendAction({type:'buy_property'})">Beli RM${t.price.toLocaleString()}</button>
         <button class="btn btn-sec" onclick="sendAction({type:'skip_buy'})">Tolak / Lepas</button>
         <button class="btn btn-sec full" onclick="openTileModal(${t.idx})">Lihat Kad Geran ${esc(t.name)}</button>
       `;
@@ -2232,9 +2432,20 @@ function renderActionPanel() {
   if (G.phase === 'END_TURN') {
     phaseTag.textContent = 'TAMAT GILIRAN';
     if (canAct) {
+      let buildBtn = '';
+      if (G.buildableTile !== null) {
+        const bt = BOARD[G.buildableTile];
+        const bps = G.props[G.buildableTile];
+        if (G.hotelEligibleThisLanding && bps.houses === 4 && !bps.hotel && G.bank.hotels > 0 && cp.cash >= bt.houseCost) {
+          buildBtn = `<button class="btn btn-amber full" onclick="openBuyHotelModal(${bt.idx})">🏨 Naik Taraf HOTEL di ${esc(bt.name)} (RM${bt.houseCost.toLocaleString()})</button>`;
+        } else if (!bps.hotel && bps.houses < 4 && G.bank.houses > 0 && cp.cash >= bt.houseCost) {
+          buildBtn = `<button class="btn btn-green full" onclick="openBuyHouseModal(${bt.idx})">🏠 Bina Rumah di ${esc(bt.name)} (RM${bt.houseCost.toLocaleString()}/unit)</button>`;
+        }
+      }
       panel.innerHTML = `
+        ${buildBtn}
         <button class="btn full" onclick="sendAction({type:'end_turn'})">Tamat Giliran (${esc(cp.name)}) →</button>
-        <button class="btn btn-sec full" onclick="openManageModal()">🏗️ Urus Aset / Bina Rumah &amp; Hotel</button>
+        <button class="btn btn-sec full" onclick="openManageModal()">🏗️ Urus Aset (Jual / Gadai / Tebus)</button>
       `;
     } else {
       panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(cp.name)} menamatkan giliran...</div>`;
@@ -2248,6 +2459,15 @@ function renderLogs() {
 }
 
 function checkPopupTriggers() {
+  // Auto-close stale modals when state moves on
+  if (activeModalKind === 'rent' && !G.pendingRent) closeModal();
+  if (activeModalKind === 'trade' && !G.pendingTrade) closeModal();
+
+  if (G.pendingRent && G.pendingRent.uid !== lastSeenRentUid) {
+    lastSeenRentUid = G.pendingRent.uid;
+    openRentPopup();
+    return;
+  }
   if (G.lastCard && G.lastCard.uid !== lastSeenCardUid) {
     lastSeenCardUid = G.lastCard.uid;
     openDecisionCardModal(G.lastCard);
@@ -2262,15 +2482,273 @@ function checkPopupTriggers() {
 }
 
 // =========================================================================
-// 8. MODALS (TITLE DEED, DECISION CARD, MANAGE ASSETS, BARTER)
+// 8. MODALS (RENT, HOUSE QTY, HOTEL, PLAYER ASSETS, DEED, DECISION, MANAGE, BARTER)
 // =========================================================================
-function openModal(html, closable = true) {
+function openModal(html, closable = true, kind = 'generic') {
   modalClosable = closable;
+  activeModalKind = kind;
   document.getElementById('modalContent').innerHTML = html;
   document.getElementById('modalBg').classList.remove('hidden');
 }
 function closeModal() {
+  activeModalKind = null;
   document.getElementById('modalBg').classList.add('hidden');
+}
+
+// --- POPUP BAYAR SEWA ---
+function openRentPopup() {
+  const pr = G.pendingRent;
+  if (!pr) return;
+  const payer = getPlayer(pr.payerId);
+  const owner = getPlayer(pr.ownerId);
+  const t = BOARD[pr.tileIdx];
+  const bannerBg = t.type === 'land' ? GROUP_META[t.group].bg : (t.type === 'utility' ? '#a3e635' : '#65a30d');
+  const bannerTxt = t.type === 'land' ? GROUP_META[t.group].text : (t.type === 'utility' ? '#0f172a' : '#fff');
+  const isPayer = (mode === 'solo') || (pr.payerId === myId);
+  const enough = payer.cash >= pr.amount;
+
+  openModal(`
+    <div class="modal-head">
+      <h3>💰 Bayaran Sewa Hartanah</h3>
+      ${!isPayer ? '<button class="close-x" onclick="closeModal()">✕</button>' : ''}
+    </div>
+    <div class="rent-box">
+      <div class="deed-banner" style="background:${bannerBg}; color:${bannerTxt};">
+        ${esc(t.name)}
+        <small>${esc(pr.detail)}</small>
+      </div>
+      <div class="rent-amount">RM ${pr.amount.toLocaleString()}</div>
+      <div style="text-align:center; font-size:0.75rem; color:var(--muted); padding-bottom:10px;">
+        Baki ${esc(payer.name)}: RM ${payer.cash.toLocaleString()}
+      </div>
+      <div class="rent-parties">
+        <div>
+          <div style="font-size:0.68rem; color:var(--muted);">PEMBAYAR</div>
+          <strong style="color:#fca5a5;">${esc(payer.name)}</strong>
+        </div>
+        <div style="font-size:1.2rem;">➡️</div>
+        <div>
+          <div style="font-size:0.68rem; color:var(--muted);">PEMILIK</div>
+          <strong style="color:#86efac;">${esc(owner.name)}</strong>
+        </div>
+      </div>
+    </div>
+    ${isPayer
+      ? `<button class="btn ${enough ? 'btn-red' : 'btn-amber'}" onclick="closeModal(); sendAction({type:'confirm_pay_rent'})">
+           ${enough ? `Bayar Sewa RM ${pr.amount.toLocaleString()} Sekarang` : `Tunai Tidak Cukup — Urus Hutang RM ${pr.amount.toLocaleString()}`}
+         </button>`
+      : `<div style="text-align:center; font-size:0.82rem; color:var(--muted); padding:6px;">Menunggu ${esc(payer.name)} mengesahkan bayaran sewa...</div>`
+    }
+  `, !isPayer, 'rent');
+}
+
+// --- POPUP KONFIRMASI BELI RUMAH (KUANTITI) ---
+function openBuyHouseModal(idx) {
+  const pid = activeActorId();
+  const player = getPlayer(pid);
+  const t = BOARD[idx];
+  const ps = G.props[idx];
+  if (!player || !t || !ps) return;
+
+  const maxSlots = 4 - ps.houses;
+  const maxAfford = Math.floor(player.cash / t.houseCost);
+  const maxQty = Math.min(maxSlots, G.bank.houses, maxAfford);
+  if (maxQty <= 0) return;
+
+  selectedBuyQty = Math.min(selectedBuyQty || 1, maxQty);
+  if (selectedBuyQty < 1) selectedBuyQty = 1;
+
+  const gm = GROUP_META[t.group];
+  let qBtns = '';
+  for (let q = 1; q <= 4; q++) {
+    const ok = q <= maxQty;
+    qBtns += `<button class="qty-btn ${q === selectedBuyQty ? 'selected' : ''}" ${ok ? '' : 'disabled'} onclick="pickBuyQty(${idx},${q})">${q} Unit</button>`;
+  }
+
+  const totalCost = selectedBuyQty * t.houseCost;
+  const remCash = player.cash - totalCost;
+  const nextHouses = ps.houses + selectedBuyQty;
+  const newRent = t.rentHouse[nextHouses - 1];
+
+  openModal(`
+    <div class="modal-head"><h3>🏠 Pengesahan Beli Rumah</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="deed-banner" style="background:${gm.bg}; color:${gm.text}; border-radius:10px; margin-bottom:10px;">
+      ${esc(t.name)}
+      <small>Semasa: ${ps.houses}/4 Rumah • RM ${t.houseCost.toLocaleString()} / unit</small>
+    </div>
+    <div style="font-size:0.8rem; color:var(--muted);">Pilih kuantiti rumah untuk dibina (Boleh beli terus sehingga 4):</div>
+    <div class="qty-grid">${qBtns}</div>
+    <div class="asset-item" style="font-size:0.83rem;">
+      <div class="deed-row" style="border-color:var(--border);"><span>Kuantiti Dipilih</span><strong>${selectedBuyQty} Rumah (Jadi ${nextHouses}/4)</strong></div>
+      <div class="deed-row" style="border-color:var(--border);"><span>Jumlah Bayaran</span><strong style="color:#fbbf24;">RM ${totalCost.toLocaleString()}</strong></div>
+      <div class="deed-row" style="border-color:var(--border);"><span>Baki Tunai Selepas Beli</span><strong style="color:#4ade80;">RM ${remCash.toLocaleString()}</strong></div>
+      <div class="deed-row" style="border:none;"><span>Kadar Sewa Baharu</span><strong style="color:#38bdf8;">RM ${newRent.toLocaleString()}</strong></div>
+    </div>
+    <div style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">
+      Nota: Jika ingin tukar/kurangkan unit kemudian, harga jual balik rumah adalah 100% sama dengan harga beli (RM ${t.houseCost.toLocaleString()}/unit).
+    </div>
+    <div class="action-grid">
+      <button class="btn btn-green" onclick="confirmBuyHouse(${idx})">✓ Sahkan Beli ${selectedBuyQty} Rumah</button>
+      <button class="btn btn-sec" onclick="closeModal()">Batal</button>
+    </div>
+  `, true, 'buy_house');
+}
+
+function pickBuyQty(idx, q) {
+  selectedBuyQty = q;
+  openBuyHouseModal(idx);
+}
+
+function confirmBuyHouse(idx) {
+  const qty = selectedBuyQty;
+  selectedBuyQty = 1;
+  closeModal();
+  sendAction({ type: 'build_house', tileIdx: idx, qty });
+}
+
+// --- POPUP KONFIRMASI JUAL RUMAH (KUANTITI, HARGA PENUH) ---
+function openSellHouseModal(idx) {
+  const pid = activeActorId();
+  const player = getPlayer(pid);
+  const t = BOARD[idx];
+  const ps = G.props[idx];
+  if (!player || !t || !ps || ps.houses <= 0) return;
+
+  selectedSellQty = Math.min(selectedSellQty || 1, ps.houses);
+  if (selectedSellQty < 1) selectedSellQty = 1;
+
+  const gm = GROUP_META[t.group];
+  let qBtns = '';
+  for (let q = 1; q <= 4; q++) {
+    const ok = q <= ps.houses;
+    qBtns += `<button class="qty-btn ${q === selectedSellQty ? 'selected' : ''}" ${ok ? '' : 'disabled'} onclick="pickSellQty(${idx},${q})">${q} Unit</button>`;
+  }
+
+  const totalRefund = selectedSellQty * t.houseCost;
+
+  openModal(`
+    <div class="modal-head"><h3>🔨 Tolak / Jual Rumah</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="deed-banner" style="background:${gm.bg}; color:${gm.text}; border-radius:10px; margin-bottom:10px;">
+      ${esc(t.name)}
+      <small>Semasa: ${ps.houses} Rumah • Harga Jual = Harga Beli (RM ${t.houseCost.toLocaleString()}/unit)</small>
+    </div>
+    <div style="font-size:0.8rem; color:var(--muted);">Pilih berapa unit rumah untuk dijual balik kepada Bank:</div>
+    <div class="qty-grid">${qBtns}</div>
+    <div class="asset-item" style="font-size:0.83rem;">
+      <div class="deed-row" style="border-color:var(--border);"><span>Unit Dijual</span><strong>${selectedSellQty} Rumah (Baki: ${ps.houses - selectedSellQty})</strong></div>
+      <div class="deed-row" style="border:none;"><span>Wang Diterima (100%)</span><strong style="color:#4ade80;">+ RM ${totalRefund.toLocaleString()}</strong></div>
+    </div>
+    <div class="action-grid">
+      <button class="btn btn-amber" onclick="confirmSellHouse(${idx})">✓ Sahkan Jual (+RM ${totalRefund.toLocaleString()})</button>
+      <button class="btn btn-sec" onclick="openManageModal()">Kembali</button>
+    </div>
+  `, true, 'sell_house');
+}
+
+function pickSellQty(idx, q) {
+  selectedSellQty = q;
+  openSellHouseModal(idx);
+}
+
+function confirmSellHouse(idx) {
+  const qty = selectedSellQty;
+  selectedSellQty = 1;
+  sendAction({ type: 'sell_house', tileIdx: idx, qty });
+  setTimeout(() => openManageModal(), 120);
+}
+
+// --- POPUP KONFIRMASI NAIK TARAF HOTEL ---
+function openBuyHotelModal(idx) {
+  const pid = activeActorId();
+  const player = getPlayer(pid);
+  const t = BOARD[idx];
+  const gm = GROUP_META[t.group];
+
+  openModal(`
+    <div class="modal-head"><h3>🏨 Pengesahan Naik Taraf Hotel</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="deed-banner" style="background:${gm.bg}; color:${gm.text}; border-radius:10px; margin-bottom:10px;">
+      ${esc(t.name)}
+      <small>4 Rumah sedia ada akan dilepaskan &amp; diganti dengan 1 Hotel</small>
+    </div>
+    <div class="asset-item" style="font-size:0.84rem;">
+      <div class="deed-row" style="border-color:var(--border);"><span>Kos Naik Taraf Hotel</span><strong style="color:#fbbf24;">RM ${t.houseCost.toLocaleString()} + 4 Rumah</strong></div>
+      <div class="deed-row" style="border-color:var(--border);"><span>Baki Tunai Selepas</span><strong style="color:#4ade80;">RM ${(player.cash - t.houseCost).toLocaleString()}</strong></div>
+      <div class="deed-row" style="border:none;"><span>Kadar Sewa Hotel</span><strong style="color:#38bdf8;">RM ${t.rentHotel.toLocaleString()}</strong></div>
+    </div>
+    <div class="action-grid">
+      <button class="btn btn-amber" onclick="closeModal(); sendAction({type:'build_hotel', tileIdx:${idx}})">✓ Sahkan Naik Taraf Hotel</button>
+      <button class="btn btn-sec" onclick="closeModal()">Batal</button>
+    </div>
+  `, true, 'buy_hotel');
+}
+
+// --- POPUP BANCIAN ASET PEMAIN (KLIK STATUS PEMAIN) ---
+function openPlayerAssetsModal(pid) {
+  const p = getPlayer(pid);
+  if (!p) return;
+  const cm = getColorMeta(p.color);
+  const ownedIdxs = Object.keys(G.props).map(Number).filter(i => G.props[i].ownerId === pid);
+
+  let listHtml = '';
+  if (ownedIdxs.length === 0) {
+    listHtml = `<div style="text-align:center; padding:18px 0; color:var(--muted); font-size:0.84rem;">${esc(p.name)} belum memiliki sebarang tanah, ladang atau utiliti.</div>`;
+  } else {
+    ownedIdxs.forEach(idx => {
+      const t = BOARD[idx];
+      const ps = G.props[idx];
+      const swatch = t.type === 'land' ? GROUP_META[t.group].bg : (t.type === 'utility' ? '#a3e635' : '#65a30d');
+      let setTag = '';
+      if (t.type === 'land') {
+        const grp = groupTiles(t.group);
+        const cnt = grp.filter(x => G.props[x.idx].ownerId === pid).length;
+        setTag = `(${cnt}/${grp.length} set)`;
+      } else if (t.type === 'plantation') {
+        const cnt = BOARD.filter(x => x.type === 'plantation' && G.props[x.idx].ownerId === pid).length;
+        setTag = `(${cnt}/4 ladang)`;
+      } else if (t.type === 'utility') {
+        const cnt = BOARD.filter(x => x.type === 'utility' && G.props[x.idx].ownerId === pid).length;
+        setTag = `(${cnt}/2 utiliti)`;
+      }
+
+      const bld = ps.mortgaged
+        ? '<span style="color:#fca5a5; font-weight:800;">DIGADAI</span>'
+        : (ps.hotel ? '🏨 Hotel' : (ps.houses > 0 ? `🏠×${ps.houses}` : 'Tanah Kosong'));
+
+      listHtml += `
+        <div class="asset-item" style="cursor:pointer; margin-bottom:6px; padding:8px 10px;" onclick="openTileModal(${idx})">
+          <div class="asset-top" style="margin-bottom:0;">
+            <div class="asset-tag">
+              <span class="swatch" style="background:${swatch};"></span>
+              <span>${esc(t.name)}</span>
+              <span style="font-size:0.7rem; color:var(--muted); font-weight:600;">${setTag}</span>
+            </div>
+            <span style="font-size:0.75rem; color:#cbd5e1;">${bld}</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  const canBarterNow = isMyTurnControl() && G.phase === 'PRE_ROLL' && !G.pendingTrade
+    && curPlayer().jailTurns === 0 && pid !== activeActorId() && !p.bankrupt;
+
+  openModal(`
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="token-dot" style="background:${cm.hex}; width:18px; height:18px;"></span>
+        <h3>Bancian Aset — ${esc(p.name)}</h3>
+      </div>
+      <button class="close-x" onclick="closeModal()">✕</button>
+    </div>
+    <div class="asset-item" style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:10px;">
+      <span>Tunai: <strong style="color:#4ade80;">RM ${p.cash.toLocaleString()}</strong></span>
+      <span>Pusingan: <strong style="color:#7dd3fc;">P${p.lap}</strong></span>
+      <span>Aset: <strong>${ownedIdxs.length}</strong></span>
+    </div>
+    <div style="font-size:0.72rem; color:var(--muted); margin-bottom:8px;">Sentuh mana-mana aset di bawah untuk lihat kad geran penuh:</div>
+    <div style="max-height:46vh; overflow-y:auto;">${listHtml}</div>
+    ${canBarterNow ? `<button class="btn btn-amber" style="margin-top:10px;" onclick="openBarterModal('${p.id}')">🤝 Tawar Barter Dengan ${esc(p.name)}</button>` : ''}
+  `, true, 'player_assets');
 }
 
 function openTileModal(idx) {
@@ -2282,11 +2760,11 @@ function openTileModal(idx) {
     openModal(`
       <div class="modal-head"><h3>${t.icon} ${esc(t.name)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
       <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
-        ${t.type === 'start' ? 'Setiap kali lalu atau berhenti di MULA, pemain memungut RM1,400.' : ''}
-        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini wajib membayar RM${t.amount} kepada Bank.` : ''}
-        ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM400 atau baling double dalam 3 giliran.' : ''}
+        ${t.type === 'start' ? 'Setiap kali lalu atau berhenti di MULA, pemain memungut RM1,400 dan masuk ke pusingan seterusnya.' : ''}
+        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini wajib membayar RM${t.amount.toLocaleString()} kepada Bank.` : ''}
+        ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM400 atau baling double sehingga 3 kali dalam giliran tersebut untuk bebas (mula gerak pusingan seterusnya).' : ''}
         ${t.type === 'gotojail' ? 'Terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
-        ${t.type === 'decision' ? 'Cabut 1 keping Kad Keputusan dari dek dan ikut arahannya.' : ''}
+        ${t.type === 'decision' ? 'Cabut 1 keping Kad Keputusan. Jika kad menggerakkan anda ke petak lain, tiada pembelian tanah atau bayaran sewa dikenakan.' : ''}
       </p>
     `);
     return;
@@ -2297,28 +2775,28 @@ function openTileModal(idx) {
     const gm = GROUP_META[t.group];
     bannerBg = gm.bg; bannerTxt = gm.text;
     rowsHtml = `
-      <div class="deed-row"><span>Harga Beli Tanah</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Harga Beli Tanah</span><strong>RM ${t.price.toLocaleString()}</strong></div>
       <div class="deed-row"><span>Sewa 1 Tanah</span><strong>RM ${t.rentLand[0]}</strong></div>
       <div class="deed-row"><span>Sewa 2 Tanah (warna sama)</span><strong>RM ${t.rentLand[1]}</strong></div>
       ${t.rentLand[2] ? `<div class="deed-row"><span>Sewa 3 Tanah (warna sama)</span><strong>RM ${t.rentLand[2]}</strong></div>` : ''}
       <div class="deed-row"><span>Sewa 1 Rumah</span><strong>RM ${t.rentHouse[0]}</strong></div>
-      <div class="deed-row"><span>Sewa 2 Rumah</span><strong>RM ${t.rentHouse[1]}</strong></div>
-      <div class="deed-row"><span>Sewa 3 Rumah</span><strong>RM ${t.rentHouse[2]}</strong></div>
-      <div class="deed-row"><span>Sewa 4 Rumah</span><strong>RM ${t.rentHouse[3]}</strong></div>
-      <div class="deed-row"><span>Sewa Hotel</span><strong>RM ${t.rentHotel}</strong></div>
-      <div class="deed-row"><span>Kos Bina 1 Rumah / Hotel</span><strong>RM ${t.houseCost}</strong></div>
+      <div class="deed-row"><span>Sewa 2 Rumah</span><strong>RM ${t.rentHouse[1].toLocaleString()}</strong></div>
+      <div class="deed-row"><span>Sewa 3 Rumah</span><strong>RM ${t.rentHouse[2].toLocaleString()}</strong></div>
+      <div class="deed-row"><span>Sewa 4 Rumah</span><strong>RM ${t.rentHouse[3].toLocaleString()}</strong></div>
+      <div class="deed-row"><span>Sewa Hotel</span><strong>RM ${t.rentHotel.toLocaleString()}</strong></div>
+      <div class="deed-row"><span>Kos Bina 1 Rumah / Hotel</span><strong>RM ${t.houseCost.toLocaleString()}</strong></div>
     `;
   } else if (t.type === 'utility') {
     bannerBg = '#a3e635'; bannerTxt = '#0f172a';
     rowsHtml = `
-      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price.toLocaleString()}</strong></div>
       <div class="deed-row"><span>Sewa 1 Kemudahan</span><strong>RM 180</strong></div>
       <div class="deed-row"><span>Sewa 2 Kemudahan</span><strong>RM 450</strong></div>
     `;
   } else {
     bannerBg = '#65a30d'; bannerTxt = '#fff';
     rowsHtml = `
-      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price.toLocaleString()}</strong></div>
       <div class="deed-row"><span>Sewa 1 Ladang</span><strong>RM 180</strong></div>
       <div class="deed-row"><span>Sewa 2 Ladang</span><strong>RM 350</strong></div>
       <div class="deed-row"><span>Sewa 3 Ladang</span><strong>RM 700</strong></div>
@@ -2327,7 +2805,7 @@ function openTileModal(idx) {
   }
 
   const statusLine = owner
-    ? `Pemilik: <strong>${esc(owner.name)}</strong> ${ps.mortgaged ? '(DIGADAI)' : (ps.hotel ? '• 🏨 Hotel' : (ps.houses ? `• 🏠 ${ps.houses} Rumah` : ''))}`
+    ? `Pemilik: <strong>${esc(owner.name)}</strong> ${ps.mortgaged ? '(DIGADAI)' : (ps.hotel ? '• 🏨 Hotel' : (ps.houses ? `• 🏠×${ps.houses} Rumah` : ''))}`
     : 'Status: <strong>Belum Dimiliki</strong>';
 
   openModal(`
@@ -2377,27 +2855,27 @@ function openManageModal() {
       const t = BOARD[idx];
       const ps = G.props[idx];
       const swatch = t.type === 'land' ? GROUP_META[t.group].bg : (t.type === 'utility' ? '#a3e635' : '#65a30d');
-      const status = ps.mortgaged ? 'DIGADAI' : (ps.hotel ? '🏨 1 Hotel' : (ps.houses > 0 ? `🏠 ${ps.houses} Rumah` : 'Tanah Kosong'));
+      const isHere = (G.buildableTile === idx);
+      const status = ps.mortgaged ? 'DIGADAI' : (ps.hotel ? '🏨 1 Hotel' : (ps.houses > 0 ? `🏠×${ps.houses} Rumah` : 'Tanah Kosong'));
 
       let btns = '';
       if (t.type === 'land') {
         const fullSet = ownsFullGroup(pid, t.group);
         const anyMort = groupHasMortgage(t.group);
-        const canHouse = fullSet && !anyMort && !ps.hotel && ps.houses < 4 && G.bank.houses > 0 && player.cash >= t.houseCost;
-        const all4 = fullSet && !anyMort && groupTiles(t.group).every(x => G.props[x.idx].houses === 4 || G.props[x.idx].hotel);
-        const canHotel = all4 && !ps.hotel && ps.houses === 4 && G.bank.hotels > 0 && player.cash >= t.houseCost;
+        const canHouse = isHere && fullSet && !anyMort && !ps.hotel && ps.houses < 4 && G.bank.houses > 0 && player.cash >= t.houseCost;
+        const canHotel = isHere && G.hotelEligibleThisLanding && fullSet && !anyMort && !ps.hotel && ps.houses === 4 && G.bank.hotels > 0 && player.cash >= t.houseCost;
 
         if (!ps.hotel && ps.houses < 4) {
-          btns += `<button class="btn btn-green btn-sm" ${canHouse ? '' : 'disabled'} onclick="doManage('build_house',${idx})">+Rumah (RM${t.houseCost})</button>`;
+          btns += `<button class="btn btn-green btn-sm" ${canHouse ? '' : 'disabled'} onclick="openBuyHouseModal(${idx})">+Rumah (RM${t.houseCost})</button>`;
         }
         if (ps.houses === 4 && !ps.hotel) {
-          btns += `<button class="btn btn-amber btn-sm" ${canHotel ? '' : 'disabled'} onclick="doManage('build_hotel',${idx})">+Hotel (RM${t.houseCost})</button>`;
+          btns += `<button class="btn btn-amber btn-sm" ${canHotel ? '' : 'disabled'} onclick="openBuyHotelModal(${idx})">+Hotel (RM${t.houseCost})</button>`;
         }
         if (ps.houses > 0) {
-          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_house',${idx})">Jual Rumah (+RM${Math.floor(t.houseCost/2)})</button>`;
+          btns += `<button class="btn btn-sec btn-sm" onclick="openSellHouseModal(${idx})">Jual Rumah (+RM${t.houseCost}/u)</button>`;
         }
         if (ps.hotel) {
-          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_hotel',${idx})">Jual Hotel</button>`;
+          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_hotel',${idx})">Jual Hotel (+RM${t.houseCost})</button>`;
         }
       }
 
@@ -2410,9 +2888,13 @@ function openManageModal() {
       }
 
       body += `
-        <div class="asset-item">
+        <div class="asset-item" style="${isHere ? 'border-color:#22c55e;' : ''}">
           <div class="asset-top">
-            <div class="asset-tag"><span class="swatch" style="background:${swatch};"></span>${esc(t.name)}</div>
+            <div class="asset-tag">
+              <span class="swatch" style="background:${swatch};"></span>
+              ${esc(t.name)}
+              ${isHere ? '<span class="badge" style="background:rgba(34,197,94,0.2);color:#86efac;">DI SINI</span>' : ''}
+            </div>
             <span style="font-size:0.74rem; color:var(--muted);">${status}</span>
           </div>
           <div class="asset-btns">${btns}</div>
@@ -2423,26 +2905,31 @@ function openManageModal() {
 
   openModal(`
     <div class="modal-head"><h3>Urus Aset — ${esc(player.name)} (RM${player.cash.toLocaleString()})</h3><button class="close-x" onclick="closeModal()">✕</button></div>
-    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:10px;">
-      Syarat: Lengkapkan 1 set warna untuk bina rumah; lengkapkan 4 rumah pada setiap tanah warna sama sebelum naik taraf Hotel.
+    <div style="font-size:0.74rem; color:var(--muted); margin-bottom:10px; line-height:1.4;">
+      • Bina rumah: Wajib lengkap 1 set warna &amp; <strong>berhenti di tapak tersebut</strong> (boleh beli 1–4 unit).<br>
+      • Naik taraf Hotel: Wajib <strong>berhenti semula di tapak</strong> yang sudah lengkap 4 rumah dari pusingan lalu.<br>
+      • Jual rumah: Pulangan 100% harga beli. Harga gadai kekal ikut geran.
     </div>
     ${body}
-  `);
+  `, true, 'manage');
 }
 
 function doManage(type, tileIdx) {
   sendAction({ type, tileIdx });
-  setTimeout(() => { if (!document.getElementById('modalBg').classList.contains('hidden')) openManageModal(); }, 120);
+  setTimeout(() => { if (activeModalKind === 'manage') openManageModal(); }, 120);
 }
 
 // ==================== BARTER MODAL ====================
-function openBarterModal() {
+function openBarterModal(preselectTargetId = null) {
   const meId = activeActorId();
   const me = getPlayer(meId);
   const others = G.players.filter(p => p.id !== meId && !p.bankrupt);
   if (others.length === 0) return;
 
-  const targetOptions = others.map(p => `<option value="${p.id}">${esc(p.name)} (RM${p.cash.toLocaleString()})</option>`).join('');
+  const targetOptions = others.map(p =>
+    `<option value="${p.id}" ${p.id === preselectTargetId ? 'selected' : ''}>${esc(p.name)} (RM${p.cash.toLocaleString()})</option>`
+  ).join('');
+
   openModal(`
     <div class="modal-head"><h3>🤝 Sistem Barter (Sebelum Baling Dadu)</h3><button class="close-x" onclick="closeModal()">✕</button></div>
     <div class="field">
@@ -2454,7 +2941,7 @@ function openBarterModal() {
       <div id="barterMyProps" class="check-list"></div>
     </div>
     <div class="field">
-      <label>Wang Tunai Anda Tawarkan (Maks RM${me.cash})</label>
+      <label>Wang Tunai Anda Tawarkan (Maks RM${me.cash.toLocaleString()})</label>
       <input id="barterOfferCash" type="number" min="0" max="${me.cash}" step="10" value="0" />
     </div>
     <div class="field">
@@ -2467,7 +2954,7 @@ function openBarterModal() {
     </div>
     <div style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">Nota: Hanya tanah kosong (tiada rumah/hotel), ladang &amp; utiliti boleh dibarter.</div>
     <button class="btn btn-amber" onclick="submitBarterOffer()">Hantar Tawaran Barter</button>
-  `);
+  `, true, 'barter_form');
   renderBarterLists();
 }
 
@@ -2535,7 +3022,7 @@ function openIncomingTradeModal() {
       <button class="btn btn-green" onclick="closeModal(); sendAction({type:'trade_respond', accept:true})">✓ Terima Barter</button>
       <button class="btn btn-red" onclick="closeModal(); sendAction({type:'trade_respond', accept:false})">✕ Tolak</button>
     </div>
-  `, false);
+  `, false, 'trade');
 }
 
 function confirmBankrupt() {
@@ -2565,6 +3052,7 @@ function leaveEverything() {
     lobbyValidated = false;
     lastSeenCardUid = null;
     lastSeenTradeUid = null;
+    lastSeenRentUid = null;
     closeModal();
     document.getElementById('gameView').classList.add('hidden');
     document.getElementById('lobbyView').classList.remove('hidden');
