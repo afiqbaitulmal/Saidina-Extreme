@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SAIDINA EXTREME — Online Multiplayer</title>
+  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --panel: #151922;
+      --panel-2: #1c222e;
+      --border: #2a3242;
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-h: #4f46e5;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --board-bg: #a3cf7e;
+      --tile-bg: #e7f3d4;
+      --tile-border: #1e293b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+    .hidden { display: none !important; }
+
+    /* ==================== LOBBY / SETUP ==================== */
+    .lobby-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .lobby-card {
+      width: 100%;
+      max-width: 470px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .brand { text-align: center; margin-bottom: 18px; }
+    .brand h1 {
+      font-size: 1.75rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #f87171;
+      text-shadow: 0 2px 12px rgba(239,68,68,0.3);
+    }
+    .brand span { color: #fde047; font-size: 0.78rem; letter-spacing: 3px; font-weight: 700; display: block; margin-top: 2px; }
+    .brand p { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 6px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--panel-2); color: var(--text); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+
+    .color-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .color-opt {
+      height: 36px;
+      border-radius: 9px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 800;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .color-opt.selected { border-color: #fde047; transform: scale(1.08); box-shadow: 0 0 0 2px rgba(253,224,71,0.35); }
+    .color-opt.taken { opacity: 0.25; pointer-events: none; }
+
+    .btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-h); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: #16a34a; }
+    .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-red { background: #dc2626; }
+    .btn-red:hover:not(:disabled) { background: #b91c1c; }
+    .btn-amber { background: #d97706; }
+    .btn-amber:hover:not(:disabled) { background: #b45309; }
+    .btn-sec { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-sec:hover:not(:disabled) { background: #262f40; }
+    .btn-sm { padding: 7px 10px; font-size: 0.78rem; width: auto; }
+
+    .alert {
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      display: none;
+      line-height: 1.4;
+    }
+    .alert.error { display: block; background: rgba(239,68,68,0.14); border: 1px solid var(--red); color: #fca5a5; }
+    .alert.info { display: block; background: rgba(99,102,241,0.14); border: 1px solid var(--accent); color: #c7d2fe; }
+    .alert.success { display: block; background: rgba(34,197,94,0.14); border: 1px solid var(--green); color: #86efac; }
+
+    .room-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .room-code { font-size: 1.6rem; font-weight: 900; letter-spacing: 5px; text-align: center; color: #38bdf8; margin: 4px 0 8px; }
+    .share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .lobby-players { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .lp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+    }
+    .token-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 2px solid rgba(255,255,255,0.6);
+      flex-shrink: 0;
+    }
+
+    /* ==================== GAME LAYOUT ==================== */
+    .game-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: minmax(320px, 760px) 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .game-shell { grid-template-columns: 1fr; padding: 6px; gap: 10px; }
+    }
+
+    /* ==================== BOARD (11x11 GRID) ==================== */
+    .board-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #111827;
+      border: 3px solid #334155;
+      border-radius: 10px;
+      padding: 3px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.6);
+      position: relative;
+    }
+    .board-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.45fr repeat(9, 1fr) 1.45fr;
+      grid-template-rows: 1.45fr repeat(9, 1fr) 1.45fr;
+      gap: 1.5px;
+      background: #1e293b;
+    }
+
+    .tile {
+      background: var(--tile-bg);
+      color: #0f172a;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      padding: 1.5px;
+      transition: filter 0.12s;
+    }
+    .tile:hover { filter: brightness(1.06); z-index: 4; }
+    .tile.mortgaged { filter: grayscale(0.75) brightness(0.8); }
+    .tile.mortgaged::after {
+      content: 'GADAI';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(185,28,28,0.55);
+      color: #fff;
+      font-size: clamp(6px, 1vw, 9px);
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+    }
+
+    .color-bar {
+      width: 100%;
+      height: 22%;
+      min-height: 6px;
+      border-bottom: 1px solid rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5px;
+      flex-shrink: 0;
+    }
+    .house-pip {
+      width: clamp(4px, 0.7vw, 7px);
+      height: clamp(4px, 0.7vw, 7px);
+      background: #16a34a;
+      border: 1px solid #fff;
+      border-radius: 1px;
+    }
+    .hotel-pip {
+      width: clamp(7px, 1.1vw, 11px);
+      height: clamp(5px, 0.8vw, 8px);
+      background: #dc2626;
+      border: 1px solid #fde047;
+      border-radius: 2px;
+    }
+
+    .tile-name {
+      font-size: clamp(5.5px, 0.92vw, 9.5px);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.05;
+      padding: 1px;
+      word-break: break-word;
+    }
+    .tile-price {
+      font-size: clamp(5px, 0.8vw, 8.5px);
+      font-weight: 700;
+      text-align: center;
+      color: #334155;
+      line-height: 1;
+      padding-bottom: 1px;
+    }
+    .tile-icon {
+      font-size: clamp(10px, 1.8vw, 18px);
+      text-align: center;
+      line-height: 1;
+    }
+    .corner-tile {
+      background: #d9ebb8;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+    }
+    .corner-tile .tile-name { font-size: clamp(6.5px, 1.05vw, 11px); font-weight: 900; }
+
+    .owner-strip {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      pointer-events: none;
+    }
+
+    .tokens-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 2px;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .board-token {
+      width: clamp(9px, 1.6vw, 15px);
+      height: clamp(9px, 1.6vw, 15px);
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(5px, 0.8vw, 8px);
+      font-weight: 900;
+    }
+
+    /* Center of Board */
+    .board-center {
+      grid-row: 2 / 11;
+      grid-column: 2 / 11;
+      background: radial-gradient(circle at center, #b7df93 0%, #8fc168 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(6px, 2vw, 20px);
+      position: relative;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .center-logo {
+      text-align: center;
+      transform: rotate(-8deg);
+      margin-top: 2%;
+    }
+    .center-logo h2 {
+      font-size: clamp(18px, 4.2vw, 44px);
+      font-weight: 900;
+      color: #b91c1c;
+      letter-spacing: 3px;
+      text-shadow: 2px 2px 0 #fef08a, 0 4px 12px rgba(0,0,0,0.25);
+      line-height: 1;
+    }
+    .center-logo span {
+      display: inline-block;
+      background: #1e293b;
+      color: #fde047;
+      font-size: clamp(7px, 1.1vw, 11px);
+      font-weight: 800;
+      letter-spacing: 2px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-top: 4px;
+    }
+
+    .dice-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      padding: clamp(8px, 1.8vw, 16px) clamp(12px, 2.4vw, 24px);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+      max-width: 92%;
+    }
+    .dice-pair { display: flex; gap: 10px; align-items: center; }
+    .die {
+      width: clamp(28px, 4.5vw, 46px);
+      height: clamp(28px, 4.5vw, 46px);
+      background: #fff;
+      color: #0f172a;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(15px, 2.5vw, 26px);
+      font-weight: 900;
+      box-shadow: inset 0 -3px 0 #cbd5e1, 0 4px 8px rgba(0,0,0,0.35);
+    }
+    .turn-pill {
+      font-size: clamp(9px, 1.3vw, 13px);
+      font-weight: 700;
+      text-align: center;
+      color: #e2e8f0;
+    }
+    .bank-stock {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: clamp(8px, 1.1vw, 11px);
+      font-weight: 800;
+      background: rgba(15,23,42,0.75);
+      color: #f8fafc;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    /* ==================== SIDE PANEL ==================== */
+    .side-col { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .card-title {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .action-grid .full { grid-column: 1 / -1; }
+
+    .players-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+    .p-box {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      transition: 0.15s;
+    }
+    .p-box.active { border-color: #fde047; box-shadow: 0 0 12px rgba(253,224,71,0.2); }
+    .p-box.bankrupt { opacity: 0.4; text-decoration: line-through; }
+    .p-head { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
+    .p-cash { font-size: 0.98rem; font-weight: 800; color: #4ade80; }
+    .p-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      margin-left: 4px;
+    }
+    .badge-jail { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .badge-me { background: rgba(99,102,241,0.25); color: #c7d2fe; }
+
+    .log-box {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.78rem;
+    }
+    .log-item {
+      background: var(--bg);
+      border-left: 3px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 4px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+    .log-item.good { border-left-color: var(--green); }
+    .log-item.bad { border-left-color: var(--red); }
+    .log-item.card-evt { border-left-color: #a855f7; }
+    .log-item.trade { border-left-color: var(--amber); }
+
+    /* ==================== MODALS ==================== */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .modal-head h3 { font-size: 1.05rem; font-weight: 800; }
+    .close-x {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    /* Deed Card Style */
+    .deed-card {
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+    }
+    .deed-banner {
+      padding: 12px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.5px;
+    }
+    .deed-banner small { display: block; font-size: 0.75rem; font-weight: 600; opacity: 0.9; margin-top: 2px; }
+    .deed-body { padding: 12px 14px; font-size: 0.82rem; }
+    .deed-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
+    .deed-foot { background: #dc2626; color: #fff; padding: 8px 14px; font-size: 0.78rem; display: flex; justify-content: space-between; font-weight: 700; }
+
+    /* Decision Card Style */
+    .dec-card {
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      border: 3px solid #1e293b;
+      margin-bottom: 12px;
+    }
+    .dec-head { background: #0f172a; color: #fff; padding: 6px; font-weight: 900; letter-spacing: 1.5px; border-radius: 6px; margin-bottom: 14px; font-size: 0.85rem; }
+    .dec-ms { font-size: 1.02rem; font-weight: 800; margin-bottom: 8px; line-height: 1.35; }
+    .dec-en { font-size: 0.82rem; font-style: italic; color: #475569; }
+
+    /* Manage / Trade Lists */
+    .asset-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .asset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .asset-tag { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.85rem; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .asset-btns { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .check-list {
+      max-height: 140px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .check-row:hover { background: var(--panel-2); }
+  </style>
+</head>
+<body>
+
+<!-- ==================== VIEW 1: LOBBY ==================== -->
+<div id="lobbyView" class="lobby-wrap">
+  <div class="lobby-card">
+    <div class="brand">
+      <h1>SAIDINA</h1>
+      <span>EXTREME • ONLINE</span>
+      <p>40 Petak • 6 Pemain • Barter &amp; Cloud Sync</p>
+    </div>
+
+    <div id="lobbyAlert" class="alert"></div>
+
+    <!-- Setup Tabs -->
+    <div id="setupForms">
+      <div class="tabs">
+        <button id="tabCreate" class="tab-btn active" onclick="switchTab('create')">Cipta Lobby</button>
+        <button id="tabJoin" class="tab-btn" onclick="switchTab('join')">Masuk Lobby</button>
+        <button id="tabSolo" class="tab-btn" onclick="switchTab('solo')">Uji Sendiri</button>
+      </div>
+
+      <!-- CREATE ONLINE -->
+      <div id="formCreate">
+        <div class="field">
+          <label>Nama Host</label>
+          <input id="hostName" type="text" placeholder="Contoh: Afiq" maxlength="14" />
+        </div>
+        <div class="field">
+          <label>Password Lobby</label>
+          <input id="hostPass" type="password" placeholder="Tetapkan password bilik" maxlength="20" />
+        </div>
+        <div class="field">
+          <label>Pilih Warna Token</label>
+          <div id="hostColors" class="color-picker"></div>
+        </div>
+        <button id="btnCreateRoom" class="btn" onclick="createOnlineLobby()">Cipta Lobby Online</button>
+      </div>
+
+      <!-- JOIN ONLINE -->
+      <div id="formJoin" class="hidden">
+        <div class="field">
+          <label>Kod Bilik</label>
+          <input id="joinCode" type="text" placeholder="Contoh: X9K2P" maxlength="10" style="text-transform:uppercase;" />
+        </div>
+        <div class="field">
+          <label>Nama Anda</label>
+          <input id="guestName" type="text" placeholder="Contoh: Kawan" maxlength="14" />
+        </div>
+        <div class="field">
+          <label>Password Lobby</label>
+          <input id="guestPass" type="password" placeholder="Password dari Host" maxlength="20" />
+        </div>
+        <div class="field">
+          <label>Pilih Warna Token</label>
+          <div id="guestColors" class="color-picker"></div>
+        </div>
+        <button id="btnJoinRoom" class="btn" onclick="joinOnlineLobby()">Masuk Lobby</button>
+      </div>
+
+      <!-- LOCAL TEST / PASS & PLAY -->
+      <div id="formSolo" class="hidden">
+        <div class="field">
+          <label>Bilangan Pemain (1 Skrin)</label>
+          <select id="soloCount" onchange="renderSoloInputs()">
+            <option value="2">2 Pemain</option>
+            <option value="3">3 Pemain</option>
+            <option value="4" selected>4 Pemain</option>
+            <option value="5">5 Pemain</option>
+            <option value="6">6 Pemain</option>
+          </select>
+        </div>
+        <div id="soloPlayersBox" style="margin-bottom:12px;"></div>
+        <button class="btn btn-green" onclick="startSoloGame()">Mula Uji Sendiri Sekarang</button>
+      </div>
+    </div>
+
+    <!-- WAITING ROOM -->
+    <div id="waitingRoom" class="hidden">
+      <div class="room-box">
+        <div style="text-align:center; font-size:0.75rem; color:var(--muted);">KOD BILIK ONLINE</div>
+        <div id="wrCode" class="room-code">-----</div>
+        <input id="wrLink" type="text" readonly style="width:100%; padding:7px 9px; border-radius:7px; border:1px solid var(--border); background:var(--panel); color:var(--muted); font-size:0.76rem;" />
+        <div class="share-grid">
+          <button class="btn btn-sec btn-sm" style="width:100%;" onclick="copyRoomLink()">Salin Link</button>
+          <button class="btn btn-sm" style="width:100%;" onclick="shareRoomLink()">Kongsi Link</button>
+        </div>
+      </div>
+
+      <div class="card-title">
+        <span>Pemain Dalam Lobby</span>
+        <span id="wrCount">1/6</span>
+      </div>
+      <div id="wrPlayers" class="lobby-players"></div>
+
+      <div id="hostStartControls">
+        <button id="btnStartOnline" class="btn btn-green" onclick="hostStartGame()" disabled>Mulakan Permainan (Min 2 Pemain)</button>
+      </div>
+      <div id="guestWaitMsg" class="hidden" style="text-align:center; font-size:0.84rem; color:var(--muted); padding:10px 0;">
+        Menunggu Host mulakan permainan...
+      </div>
+      <button class="btn btn-sec" style="margin-top:8px;" onclick="leaveEverything()">Keluar Lobby</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== VIEW 2: GAME SCREEN ==================== -->
+<div id="gameView" class="hidden">
+  <div class="game-shell">
+    <!-- LEFT: 11x11 BOARD -->
+    <div class="board-frame">
+      <div id="boardGrid" class="board-grid">
+        <div class="board-center">
+          <div class="center-logo">
+            <h2>SAIDINA</h2>
+            <span>EXTREME</span>
+          </div>
+
+          <div class="dice-stage">
+            <div class="dice-pair">
+              <div id="die1" class="die">1</div>
+              <div id="die2" class="die">1</div>
+            </div>
+            <div id="turnPill" class="turn-pill">Memulakan...</div>
+          </div>
+
+          <div class="bank-stock">
+            <span id="stockHouse">🏠 Rumah: 30/30</span>
+            <span>•</span>
+            <span id="stockHotel">🏨 Hotel: 12/12</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CONTROLS, PLAYERS, LOG -->
+    <div class="side-col">
+      <!-- Top Bar -->
+      <div class="card" style="padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <strong id="modeBadge" style="font-size:0.84rem; color:#fde047;">SAIDINA EXTREME</strong>
+          <div id="subBadge" style="font-size:0.72rem; color:var(--muted);">Sentuh mana-mana petak untuk lihat geran</div>
+        </div>
+        <button class="btn btn-sec btn-sm" onclick="confirmLeave()">Keluar</button>
+      </div>
+
+      <!-- Active Alert / Debt Warning -->
+      <div id="gameBanner" class="alert"></div>
+
+      <!-- Action Panel -->
+      <div class="card">
+        <div class="card-title">
+          <span>Tindakan Giliran</span>
+          <span id="phaseTag" style="color:#38bdf8;">-</span>
+        </div>
+        <div id="actionPanel" class="action-grid"></div>
+      </div>
+
+      <!-- Players -->
+      <div class="card">
+        <div class="card-title">
+          <span>Status Pemain</span>
+          <span style="font-size:0.7rem;">Starter: RM10,000</span>
+        </div>
+        <div id="playersList" class="players-list"></div>
+      </div>
+
+      <!-- Activity Log -->
+      <div class="card">
+        <div class="card-title"><span>Log Permainan</span></div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+<div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this && modalClosable) closeModal()">
+  <div id="modalContent" class="modal"></div>
+</div>
+
+<script>
+// =========================================================================
+// 1. STATIC GAME DATA (40 TILES, 28 DEEDS, 30 DECISION CARDS, 6 COLORS)
+// =========================================================================
+const PLAYER_COLORS = [
+  { id: 'biru',   name: 'Biru',   hex: '#2563eb', text: '#fff' },
+  { id: 'merah',  name: 'Merah',  hex: '#dc2626', text: '#fff' },
+  { id: 'kuning', name: 'Kuning', hex: '#eab308', text: '#0f172a' },
+  { id: 'hijau',  name: 'Hijau',  hex: '#16a34a', text: '#fff' },
+  { id: 'hitam',  name: 'Hitam',  hex: '#18181b', text: '#fff' },
+  { id: 'putih',  name: 'Putih',  hex: '#f8fafc', text: '#0f172a' }
+];
+
+const GROUP_META = {
+  hijau_muda:   { label: 'Hijau Muda',   bg: '#b9db70', text: '#0f172a', count: 2 },
+  kuning:       { label: 'Kuning',       bg: '#eab308', text: '#0f172a', count: 3 },
+  merah_jambu:  { label: 'Merah Jambu',  bg: '#b91c5c', text: '#fff',    count: 3 },
+  ungu:         { label: 'Ungu',         bg: '#4c1d95', text: '#fff',    count: 3 },
+  biru_muda:    { label: 'Biru Muda',    bg: '#5ec8e5', text: '#0f172a', count: 3 },
+  biru_tua:     { label: 'Biru Tua',     bg: '#0284c7', text: '#fff',    count: 3 },
+  kelabu:       { label: 'Kelabu',       bg: '#94a3b8', text: '#0f172a', count: 3 },
+  kelabu_gelap: { label: 'Kelabu Gelap', bg: '#334155', text: '#fff',    count: 2 }
+};
+
+function makeLand(idx, deedNo, name, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel) {
+  return { idx, deedNo, type: 'land', name, street, group, price, houseCost, mortgage, interest, rentLand, rentHouse, rentHotel };
+}
+
+const BOARD = [
+  { idx: 0, type: 'start', name: 'MULA', sub: 'START +RM1,400', icon: '🏁' },
+  makeLand(1, 1, 'KANGAR', 'Jalan Kangar', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
+  makeLand(2, 2, 'BATU PAHAT', 'Jalan Rahmat', 'hijau_muda', 400, 400, 200, 40, [20,40], [100,300,950,1700], 2500),
+  { idx: 3, deedNo: 23, type: 'utility', name: 'BEKALAN AIR', street: 'Water Supply', price: 1000, mortgage: 500, interest: 100, icon: '💧' },
+  { idx: 4, type: 'tax', name: 'CUKAI PENDAPATAN', street: 'Income Tax', amount: 1400, icon: '🧾' },
+  { idx: 5, deedNo: 27, type: 'plantation', name: 'LADANG GETAH', street: 'Rubber Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌳' },
+  { idx: 6, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  makeLand(7, 3, 'SIBU', 'Jalan Central', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  makeLand(8, 4, 'BUTTERWORTH', 'Jalan Bagan Luar', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  makeLand(9, 5, 'TAIPING', 'Jalan Kota', 'kuning', 700, 400, 350, 70, [50,100,150], [230,650,2000,2900], 4000),
+  { idx: 10, type: 'jail', name: 'PENJARA', sub: 'Cuma Melawat', icon: '⛓️' },
+  makeLand(11, 6, 'SANDAKAN', 'Jalan Dua', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  makeLand(12, 7, 'TELUK INTAN', 'Jalan Ah Cheong', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  makeLand(13, 8, 'SHAH ALAM', 'Persiaran Sultan', 'merah_jambu', 1000, 700, 500, 100, [70,140,210], [370,1100,3300,4600], 5600),
+  { idx: 14, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  { idx: 15, deedNo: 28, type: 'plantation', name: 'LADANG KELAPA', street: 'Coconut Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🥥' },
+  { idx: 16, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  makeLand(17, 9, 'KELANG', 'Jalan Kapar', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  makeLand(18, 10, 'K. TERENGGANU', 'Jalan Tengku Mizan', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  makeLand(19, 11, 'KOTA KINABALU', 'Jalan Gaya', 'ungu', 1300, 700, 650, 130, [100,200,300], [500,1400,4000,5400], 6800),
+  { idx: 20, type: 'tax', name: 'DENDA', sub: 'Bayar RM400', street: 'Fine', amount: 400, icon: '🅿️' },
+  makeLand(21, 12, 'KUCHING', 'Jalan Pandungan', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  makeLand(22, 13, 'SEREMBAN', 'Jln Dato Bandar Tunggal', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  makeLand(23, 14, 'ALOR SETAR', 'Jalan Langgar', 'biru_muda', 1600, 1000, 800, 160, [130,260,390], [650,1900,5000,6200], 7500),
+  { idx: 24, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  { idx: 25, deedNo: 25, type: 'plantation', name: 'LADANG SAWIT', street: 'Oil Palm Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🌴' },
+  { idx: 26, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  makeLand(27, 15, 'KUANTAN', 'Jalan Besar', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  makeLand(28, 16, 'KOTA BHARU', 'Jalan Temenggong', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  makeLand(29, 17, 'PETALING JAYA', 'Jalan Utara', 'biru_tua', 1900, 1000, 950, 190, [150,300,450], [790,2400,5700,6900], 8200),
+  { idx: 30, type: 'gotojail', name: 'KE PENJARA', sub: 'To Jail', icon: '🚓' },
+  makeLand(31, 18, 'BANDAR MELAKA', 'Jalan Hang Tuah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  makeLand(32, 19, 'JOHOR BAHRU', 'Jalan Wong Ah Fook', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  makeLand(33, 20, 'IPOH', 'Jln Sultan Iskandar Shah', 'kelabu', 2200, 1400, 1100, 220, [190,380,570], [960,2900,6500,7900], 9200),
+  { idx: 34, type: 'decision', name: 'KEPUTUSAN', street: 'Decision', icon: '❓' },
+  { idx: 35, deedNo: 26, type: 'plantation', name: 'LADANG NENAS', street: 'Pineapple Plantation', price: 1400, mortgage: 700, interest: 140, icon: '🍍' },
+  { idx: 36, type: 'tax', name: 'CUKAI TAKSIRAN', street: 'Assessment Tax', amount: 700, icon: '🏛️' },
+  { idx: 37, deedNo: 24, type: 'utility', name: 'BEKALAN ELEKTRIK', street: 'Electricity Supply', price: 1000, mortgage: 500, interest: 100, icon: '⚡' },
+  makeLand(38, 21, 'GEORGETOWN', 'Jalan Penang', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300),
+  makeLand(39, 22, 'KUALA LUMPUR', 'Jln Tuanku Abdul Rahman', 'kelabu_gelap', 2600, 1400, 1300, 260, [300,600], [1300,3900,8800,10500], 12300)
+];
+
+const DECISION_CARDS = [
+  { id: 1,  ms: 'Kehadapan 3 petak', en: 'Go forward 3 spaces', kind: 'move', steps: 3 },
+  { id: 2,  ms: 'Anda menerima keuntungan RM350 bagi pertukaran wang asing', en: 'You made a profit of RM350 from foreign money exchange', kind: 'gain', amount: 350 },
+  { id: 3,  ms: 'Kebelakang 3 petak', en: 'Go backward 3 spaces', kind: 'move', steps: -3 },
+  { id: 4,  ms: 'Bayar RM400 bagi perbelanjaan perjalanan', en: 'Pay RM400 for travelling expenses', kind: 'pay', amount: 400 },
+  { id: 5,  ms: 'Bayar RM800 bagi yuran guaman', en: 'Pay RM800 for legal fees', kind: 'pay', amount: 800 },
+  { id: 6,  ms: 'Kebelakang 13 petak', en: 'Go backward 13 spaces', kind: 'move', steps: -13 },
+  { id: 7,  ms: 'Daripada penjualan stok barangan, anda menerima RM700', en: 'From sale of goods stock you receive RM700', kind: 'gain', amount: 700 },
+  { id: 8,  ms: 'Bonus tahunan, terima RM350', en: 'Year-end bonus, receive RM350', kind: 'gain', amount: 350 },
+  { id: 9,  ms: 'Kehadapan 3 petak', en: 'Go forward 3 spaces', kind: 'move', steps: 3 },
+  { id: 10, ms: 'Pembiayaan semula pinjaman bangunan, terima RM700', en: 'Refinancing of building loan, collect RM700', kind: 'gain', amount: 700 },
+  { id: 11, ms: 'Langsung masuk penjara', en: 'Go straight to jail', kind: 'jail' },
+  { id: 12, ms: 'Bayar RM800 untuk gaji pekerja', en: 'Pay RM800 for staff salary', kind: 'pay', amount: 800 },
+  { id: 13, ms: 'Bayar RM800 untuk yuran juruaudit', en: 'Pay RM800 for auditor fees', kind: 'pay', amount: 800 },
+  { id: 14, ms: 'Langsung masuk penjara', en: 'Go straight to jail', kind: 'jail' },
+  { id: 15, ms: 'Anda telah memenangi cabutan bertuah sebanyak RM700', en: 'You have won a lucky draw, collect RM700', kind: 'gain', amount: 700 },
+  { id: 16, ms: 'Kehadapan 13 petak', en: 'Go forward 13 spaces', kind: 'move', steps: 13 },
+  { id: 17, ms: 'Wang cukai pendapatan dikembalikan, terima RM350', en: 'Income tax refund collect RM350', kind: 'gain', amount: 350 },
+  { id: 18, ms: 'Kematangan anuiti, terima RM700', en: 'Annuity matures, collect RM700', kind: 'gain', amount: 700 },
+  { id: 19, ms: 'Bayar RM100 untuk denda trafik', en: 'Pay RM100 for traffic fine', kind: 'pay', amount: 100 },
+  { id: 20, ms: 'Bayar cukai pintu setiap rumah RM200, setiap hotel RM800', en: 'Pay property assessment tax RM200 per house, RM800 per hotel', kind: 'repairs', house: 200, hotel: 800 },
+  { id: 21, ms: 'Bayar pembaikan umum bangunan-bangunan anda setiap rumah RM200, setiap hotel RM800', en: 'Pay general repairs for all your buildings RM200 per house, RM800 per hotel', kind: 'repairs', house: 200, hotel: 800 },
+  { id: 22, ms: 'Bayar RM200 untuk bil air dan elektrik', en: 'Pay RM200 for water and electricity bills', kind: 'pay', amount: 200 },
+  { id: 23, ms: 'Keuntungan dari pelaburan asing, terima RM700', en: 'Profit from foreign investment, collect RM700', kind: 'gain', amount: 700 },
+  { id: 24, ms: 'Bank membayar dividen RM350 kepada anda', en: 'Bank pays you dividend of RM350', kind: 'gain', amount: 350 },
+  { id: 25, ms: 'Terima wang komisen RM350 dari setiap pemain', en: 'Collect RM350 commission from each player', kind: 'collect_all', amount: 350 },
+  { id: 26, ms: "Kehadapan sampai petak 'MULA' dan terima RM1,400", en: "Go forward to 'START' and collect RM1,400", kind: 'goto_start', amount: 1400 },
+  { id: 27, ms: 'Bayar RM200 untuk pembiayaan perubatan', en: 'Pay RM200 for medical fees', kind: 'pay', amount: 200 },
+  { id: 28, ms: 'Bayar RM400 untuk premium insuran', en: 'Pay RM400 for insurance premium', kind: 'pay', amount: 400 },
+  { id: 29, ms: 'Bank memulangkan anda RM350 kerana kesilapan', en: 'Bank refunds you RM350 due to error', kind: 'gain', amount: 350 },
+  { id: 30, ms: 'Kebelakang 3 petak', en: 'Go backward 3 spaces', kind: 'move', steps: -3 }
+];
+
+const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+];
+const TOPIC_ROOT = 'saidina-extreme-v1';
+
+// =========================================================================
+// 2. SESSION & NETWORK VARIABLES
+// =========================================================================
+const myId = 'sd_' + Math.random().toString(36).slice(2, 10);
+let mode = null;       // 'online' | 'solo'
+let myRole = null;     // 'host' | 'guest' | 'solo'
+let client = null;
+let activeBrokerIdx = 0;
+let roomCode = '';
+let hostPassHash = '';
+let guestPassHash = '';
+let lobbyPlayers = []; // [{ id, name, color }]
+let selectedHostColor = 'biru';
+let selectedGuestColor = 'merah';
+let connectTimer = null;
+let lobbyCheckTimer = null;
+let lobbyValidated = false;
+let isLeaving = false;
+let modalClosable = true;
+let lastSeenCardUid = null;
+let lastSeenTradeUid = null;
+const processedActions = new Set();
+
+let G = null; // Authoritative Game State
+
+// =========================================================================
+// 3. INIT LOBBY & BOARD DOM
+// =========================================================================
+function initApp() {
+  buildColorPicker('hostColors', selectedHostColor, c => { selectedHostColor = c; });
+  buildColorPicker('guestColors', selectedGuestColor, c => { selectedGuestColor = c; });
+  renderSoloInputs();
+  buildBoardDOM();
+
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('room');
+  const b = parseInt(params.get('b'), 10);
+  if (!isNaN(b) && BROKERS[b]) activeBrokerIdx = b;
+  if (code) {
+    switchTab('join');
+    document.getElementById('joinCode').value = code.toUpperCase();
+    showLobbyAlert('Kod bilik dikesan dari link! Pilih warna, masukkan nama & password untuk masuk.', 'info');
+  }
+}
+
+function buildColorPicker(containerId, current, onSelect) {
+  const wrap = document.getElementById(containerId);
+  wrap.innerHTML = '';
+  PLAYER_COLORS.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'color-opt' + (c.id === current ? ' selected' : '');
+    div.style.background = c.hex;
+    div.style.color = c.text;
+    div.textContent = c.name.slice(0, 3).toUpperCase();
+    div.onclick = () => {
+      onSelect(c.id);
+      buildColorPicker(containerId, c.id, onSelect);
+    };
+    wrap.appendChild(div);
+  });
+}
+
+function renderSoloInputs() {
+  const n = parseInt(document.getElementById('soloCount').value, 10);
+  const box = document.getElementById('soloPlayersBox');
+  box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const c = PLAYER_COLORS[i];
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; align-items:center; gap:8px; margin-bottom:7px;';
+    row.innerHTML = `
+      <span class="token-dot" style="background:${c.hex}; width:18px; height:18px;"></span>
+      <input id="soloName_${i}" type="text" value="Pemain ${i + 1}" maxlength="14"
+        style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.86rem;" />
+      <span style="font-size:0.74rem; color:var(--muted); width:46px;">${c.name}</span>
+    `;
+    box.appendChild(row);
+  }
+}
+
+function switchTab(tab) {
+  showLobbyAlert('');
+  ['create','join','solo'].forEach(t => {
+    document.getElementById('tab' + cap(t)).classList.toggle('active', t === tab);
+    document.getElementById('form' + cap(t)).classList.toggle('hidden', t !== tab);
+  });
+}
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function showLobbyAlert(msg, type = 'info') {
+  const el = document.getElementById('lobbyAlert');
+  if (!msg) { el.className = 'alert'; el.textContent = ''; return; }
+  el.className = `alert ${type}`;
+  el.textContent = msg;
+}
+
+function showGameBanner(msg, type = 'info') {
+  const el = document.getElementById('gameBanner');
+  if (!msg) { el.className = 'alert'; el.textContent = ''; return; }
+  el.className = `alert ${type}`;
+  el.textContent = msg;
+}
+
+function tileGridPos(idx) {
+  if (idx === 0) return { row: 11, col: 11 };
+  if (idx <= 9) return { row: 11, col: 11 - idx };
+  if (idx === 10) return { row: 11, col: 1 };
+  if (idx <= 19) return { row: 21 - idx, col: 1 };
+  if (idx === 20) return { row: 1, col: 1 };
+  if (idx <= 29) return { row: 1, col: idx - 19 };
+  if (idx === 30) return { row: 1, col: 11 };
+  return { row: idx - 29, col: 11 };
+}
+
+function buildBoardDOM() {
+  const grid = document.getElementById('boardGrid');
+  BOARD.forEach(t => {
+    const pos = tileGridPos(t.idx);
+    const el = document.createElement('div');
+    const isCorner = [0, 10, 20, 30].includes(t.idx);
+    el.id = `tile_${t.idx}`;
+    el.className = 'tile' + (isCorner ? ' corner-tile' : '');
+    el.style.gridRow = pos.row;
+    el.style.gridColumn = pos.col;
+    el.onclick = () => openTileModal(t.idx);
+
+    if (t.type === 'land') {
+      const gm = GROUP_META[t.group];
+      el.innerHTML = `
+        <div id="cbar_${t.idx}" class="color-bar" style="background:${gm.bg};"></div>
+        <div class="tile-name">${t.name}</div>
+        <div class="tile-price">RM${t.price}</div>
+        <div id="owner_${t.idx}" class="owner-strip"></div>
+        <div id="tok_${t.idx}" class="tokens-layer"></div>
+      `;
+    } else if (isCorner) {
+      el.innerHTML = `
+        <div class="tile-icon">${t.icon}</div>
+        <div class="tile-name">${t.name}</div>
+        <div class="tile-price">${t.sub || ''}</div>
+        <div id="tok_${t.idx}" class="tokens-layer"></div>
+      `;
+    } else {
+      const pTxt = t.price ? `RM${t.price}` : (t.amount ? `RM${t.amount}` : '');
+      el.innerHTML = `
+        <div class="tile-name" style="margin-top:2px;">${t.name}</div>
+        <div class="tile-icon">${t.icon}</div>
+        <div class="tile-price">${pTxt}</div>
+        <div id="owner_${t.idx}" class="owner-strip"></div>
+        <div id="tok_${t.idx}" class="tokens-layer"></div>
+      `;
+    }
+    grid.appendChild(el);
+  });
+}
+
+// =========================================================================
+// 4. MQTT ONLINE MULTIPLAYER ENGINE
+// =========================================================================
+function hashPass(code, pass) {
+  const str = `${code}::${pass}::saidina`;
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+function genCode() {
+  const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += ch[Math.floor(Math.random() * ch.length)];
+  return s;
+}
+function topic(sub) { return `${TOPIC_ROOT}/${roomCode}/${sub}`; }
+function pub(sub, obj, retain = false) {
+  if (!client || !client.connected) return;
+  client.publish(topic(sub), obj === '' ? '' : JSON.stringify(obj), { qos: 1, retain });
+}
+function clearNetTimers() {
+  if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+  if (lobbyCheckTimer) { clearTimeout(lobbyCheckTimer); lobbyCheckTimer = null; }
+}
+function disconnectNet() {
+  clearNetTimers();
+  if (client) { try { client.end(true); } catch (_) {} client = null; }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && client && !client.connected && !isLeaving) {
+    try { client.reconnect(); } catch (_) {}
+  }
+});
+
+function createOnlineLobby() {
+  const name = document.getElementById('hostName').value.trim() || 'Host';
+  const pass = document.getElementById('hostPass').value.trim();
+  if (!pass) return showLobbyAlert('Sila tetapkan password lobby dulu.', 'error');
+
+  isLeaving = false;
+  mode = 'online';
+  myRole = 'host';
+  roomCode = genCode();
+  hostPassHash = hashPass(roomCode, pass);
+  lobbyPlayers = [{ id: myId, name, color: selectedHostColor, isHost: true }];
+  processedActions.clear();
+
+  const btn = document.getElementById('btnCreateRoom');
+  btn.disabled = true;
+  btn.textContent = 'Menyambung ke cloud...';
+  showLobbyAlert('');
+
+  connectHost(0);
+}
+
+function connectHost(brokerIdx) {
+  activeBrokerIdx = brokerIdx;
+  disconnectNet();
+  client = mqtt.connect(BROKERS[brokerIdx], {
+    clientId: myId + '_' + Math.random().toString(36).slice(2, 6),
+    clean: true,
+    reconnectPeriod: 1500,
+    connectTimeout: 8000,
+    keepalive: 20
+  });
+
+  connectTimer = setTimeout(() => {
+    if (!client || !client.connected) {
+      if (brokerIdx + 1 < BROKERS.length) connectHost(brokerIdx + 1);
+      else {
+        disconnectNet();
+        document.getElementById('btnCreateRoom').disabled = false;
+        document.getElementById('btnCreateRoom').textContent = 'Cipta Lobby Online';
+        showLobbyAlert('Gagal sambung ke server cloud. Semak internet dan cuba lagi.', 'error');
+      }
+    }
+  }, 6500);
+
+  client.on('connect', () => {
+    clearNetTimers();
+    document.getElementById('btnCreateRoom').disabled = false;
+    document.getElementById('btnCreateRoom').textContent = 'Cipta Lobby Online';
+
+    client.subscribe([topic('join/+'), topic('action/+')], { qos: 1 });
+    publishLobbyMeta();
+
+    const baseUrl = window.location.href.split('?')[0];
+    const bParam = activeBrokerIdx > 0 ? `&b=${activeBrokerIdx}` : '';
+    document.getElementById('wrCode').textContent = roomCode;
+    document.getElementById('wrLink').value = `${baseUrl}?room=${roomCode}${bParam}`;
+    document.getElementById('setupForms').classList.add('hidden');
+    document.getElementById('waitingRoom').classList.remove('hidden');
+    document.getElementById('hostStartControls').classList.remove('hidden');
+    document.getElementById('guestWaitMsg').classList.add('hidden');
+    renderWaitingRoom();
+  });
+
+  client.on('message', (t, payload) => {
+    const raw = payload.toString();
+    if (!raw) return;
+    let data;
+    try { data = JSON.parse(raw); } catch (_) { return; }
+
+    if (t.startsWith(topic('join/'))) {
+      if (G) return; // Game already started
+      if (data.passHash !== hostPassHash) return;
+      if (lobbyPlayers.some(p => p.id === data.id)) return;
+      if (lobbyPlayers.length >= 6) return;
+
+      // Auto-assign free color if chosen color already taken
+      let chosenColor = data.color;
+      if (lobbyPlayers.some(p => p.color === chosenColor)) {
+        const free = PLAYER_COLORS.find(c => !lobbyPlayers.some(p => p.color === c.id));
+        chosenColor = free ? free.id : 'putih';
+      }
+      lobbyPlayers.push({ id: data.id, name: (data.name || 'Pemain').slice(0, 14), color: chosenColor, isHost: false });
+      publishLobbyMeta();
+      renderWaitingRoom();
+    } else if (t.startsWith(topic('action/'))) {
+      if (!G) return;
+      if (!data.actId || processedActions.has(data.actId)) return;
+      processedActions.add(data.actId);
+      handlePlayerAction(data.by, data.act);
+    }
+  });
+}
+
+function publishLobbyMeta() {
+  pub('lobby', {
+    code: roomCode,
+    hostId: myId,
+    passHash: hostPassHash,
+    started: !!G,
+    players: lobbyPlayers
+  }, true);
+}
+
+function joinOnlineLobby() {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const name = document.getElementById('guestName').value.trim() || 'Pemain';
+  const pass = document.getElementById('guestPass').value.trim();
+  if (!code) return showLobbyAlert('Sila masukkan kod bilik.', 'error');
+  if (!pass) return showLobbyAlert('Sila masukkan password lobby.', 'error');
+
+  isLeaving = false;
+  lobbyValidated = false;
+  mode = 'online';
+  myRole = 'guest';
+  roomCode = code;
+  guestPassHash = hashPass(code, pass);
+  disconnectNet();
+
+  const btn = document.getElementById('btnJoinRoom');
+  btn.disabled = true;
+  btn.textContent = 'Menyambung ke lobby...';
+  showLobbyAlert('');
+
+  client = mqtt.connect(BROKERS[activeBrokerIdx] || BROKERS[0], {
+    clientId: myId + '_' + Math.random().toString(36).slice(2, 6),
+    clean: true,
+    reconnectPeriod: 1500,
+    connectTimeout: 8000,
+    keepalive: 20
+  });
+
+  connectTimer = setTimeout(() => {
+    if (!client || !client.connected) {
+      disconnectNet();
+      btn.disabled = false;
+      btn.textContent = 'Masuk Lobby';
+      showLobbyAlert('Gagal sambung ke server cloud.', 'error');
+    }
+  }, 8000);
+
+  client.on('connect', () => {
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+    client.subscribe([topic('lobby'), topic('state'), topic('event')], { qos: 1 });
+
+    if (!lobbyValidated) {
+      lobbyCheckTimer = setTimeout(() => {
+        if (!lobbyValidated) {
+          disconnectNet();
+          btn.disabled = false;
+          btn.textContent = 'Masuk Lobby';
+          showLobbyAlert('Kod bilik tidak dijumpai atau lobby sudah ditutup.', 'error');
+        }
+      }, 5000);
+    }
+  });
+
+  client.on('message', (t, payload) => {
+    const raw = payload.toString();
+    if (!raw) return;
+    let data;
+    try { data = JSON.parse(raw); } catch (_) { return; }
+
+    if (t === topic('event') && data.type === 'host_closed') {
+      leaveEverything();
+      showLobbyAlert('Host telah menutup lobby.', 'error');
+      return;
+    }
+
+    if (t === topic('lobby')) {
+      clearNetTimers();
+      if (!lobbyValidated) {
+        if (data.passHash !== guestPassHash) {
+          disconnectNet();
+          btn.disabled = false;
+          btn.textContent = 'Masuk Lobby';
+          showLobbyAlert('Password salah! Cuba semula.', 'error');
+          return;
+        }
+        if (data.started) {
+          disconnectNet();
+          btn.disabled = false;
+          btn.textContent = 'Masuk Lobby';
+          showLobbyAlert('Permainan dalam lobby ini sudah bermula.', 'error');
+          return;
+        }
+        if ((data.players || []).length >= 6) {
+          disconnectNet();
+          btn.disabled = false;
+          btn.textContent = 'Masuk Lobby';
+          showLobbyAlert('Lobby sudah penuh (6/6 pemain).', 'error');
+          return;
+        }
+        lobbyValidated = true;
+        btn.disabled = false;
+        btn.textContent = 'Masuk Lobby';
+        pub(`join/${myId}`, { id: myId, name, color: selectedGuestColor, passHash: guestPassHash }, true);
+
+        document.getElementById('wrCode').textContent = roomCode;
+        document.getElementById('wrLink').value = window.location.href;
+        document.getElementById('setupForms').classList.add('hidden');
+        document.getElementById('waitingRoom').classList.remove('hidden');
+        document.getElementById('hostStartControls').classList.add('hidden');
+        document.getElementById('guestWaitMsg').classList.remove('hidden');
+      }
+      lobbyPlayers = data.players || [];
+      renderWaitingRoom();
+    }
+
+    if (t === topic('state')) {
+      if (!data.players || !data.players.some(p => p.id === myId)) return;
+      G = data;
+      enterGameView();
+      renderAll();
+    }
+  });
+}
+
+function renderWaitingRoom() {
+  document.getElementById('wrCount').textContent = `${lobbyPlayers.length}/6`;
+  const box = document.getElementById('wrPlayers');
+  box.innerHTML = '';
+  lobbyPlayers.forEach(p => {
+    const cm = getColorMeta(p.color);
+    const row = document.createElement('div');
+    row.className = 'lp-row';
+    row.innerHTML = `
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="token-dot" style="background:${cm.hex};"></span>
+        <strong>${esc(p.name)}</strong>
+        ${p.isHost ? '<span class="badge badge-me">HOST</span>' : ''}
+        ${p.id === myId ? '<span class="badge" style="background:rgba(34,197,94,0.2);color:#86efac;">ANDA</span>' : ''}
+      </div>
+      <span style="font-size:0.75rem; color:var(--muted);">${cm.name}</span>
+    `;
+    box.appendChild(row);
+  });
+
+  const btnStart = document.getElementById('btnStartOnline');
+  if (myRole === 'host') {
+    btnStart.disabled = lobbyPlayers.length < 2;
+    btnStart.textContent = lobbyPlayers.length < 2
+      ? 'Menunggu sekurang-kurangnya 2 pemain...'
+      : `Mulakan Permainan (${lobbyPlayers.length} Pemain)`;
+  }
+}
+
+function copyRoomLink() {
+  const inp = document.getElementById('wrLink');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(inp.value).then(() => showLobbyAlert('Link disalin! Hantar ke WhatsApp geng kau.', 'success'));
+  } else {
+    inp.select();
+    document.execCommand('copy');
+    showLobbyAlert('Link disalin!', 'success');
+  }
+}
+function shareRoomLink() {
+  const url = document.getElementById('wrLink').value;
+  if (navigator.share) {
+    navigator.share({ title: 'SAIDINA EXTREME Online', text: `Jom main SAIDINA EXTREME! Kod: ${roomCode}`, url }).catch(() => {});
+  } else copyRoomLink();
+}
+
+// =========================================================================
+// 5. START GAME (ONLINE OR SOLO TEST)
+// =========================================================================
+function startSoloGame() {
+  mode = 'solo';
+  myRole = 'solo';
+  const n = parseInt(document.getElementById('soloCount').value, 10);
+  const plist = [];
+  for (let i = 0; i < n; i++) {
+    const nm = document.getElementById(`soloName_${i}`).value.trim() || `Pemain ${i + 1}`;
+    plist.push({ id: `solo_${i}`, name: nm, color: PLAYER_COLORS[i].id });
+  }
+  initGameState(plist);
+  enterGameView();
+  renderAll();
+}
+
+function hostStartGame() {
+  if (lobbyPlayers.length < 2) return;
+  initGameState(lobbyPlayers);
+  publishLobbyMeta();
+  syncState();
+  enterGameView();
+  renderAll();
+}
+
+function enterGameView() {
+  document.getElementById('lobbyView').classList.add('hidden');
+  document.getElementById('gameView').classList.remove('hidden');
+  document.getElementById('modeBadge').textContent = mode === 'solo'
+    ? 'SAIDINA EXTREME (Mod Uji Sendiri)'
+    : `SAIDINA EXTREME • Bilik ${roomCode}`;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function initGameState(plist) {
+  const props = {};
+  BOARD.forEach(t => {
+    if (['land', 'utility', 'plantation'].includes(t.type)) {
+      props[t.idx] = { ownerId: null, houses: 0, hotel: false, mortgaged: false };
+    }
+  });
+
+  G = {
+    version: 1,
+    phase: 'ROLL_OFF', // ROLL_OFF | PRE_ROLL | BUY_DECISION | DEBT | END_TURN | GAME_OVER
+    players: plist.map(p => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      cash: 10000,
+      pos: 0,
+      inJail: false,
+      jailTurns: 0,
+      bankrupt: false,
+      rollOff: null
+    })),
+    turnIdx: 0,
+    dice: [1, 1],
+    doublesCount: 0,
+    hasExtraRoll: false,
+    bank: { houses: 30, hotels: 12 },
+    props,
+    deck: shuffle(DECISION_CARDS.map(c => c.id)),
+    pendingBuyTile: null,
+    pendingDebt: null,   // { debtorId, creditorId: 'BANK'|playerId, amount, reason }
+    pendingTrade: null,  // { uid, fromId, toId, offerProps:[], offerCash:0, reqProps:[], reqCash:0 }
+    lastCard: null,      // { uid, cardId, playerName }
+    winnerId: null,
+    logs: [{ msg: 'Permainan SAIDINA EXTREME dimulakan! Semua pemain bermula dengan RM10,000. Baling dadu untuk tentukan giliran pertama.', cls: 'good' }]
+  };
+}
+
+function syncState() {
+  if (!G) return;
+  G.version += 1;
+  if (mode === 'online' && myRole === 'host') {
+    pub('state', G, true);
+  }
+  renderAll();
+}
+
+function sendAction(act) {
+  if (mode === 'solo') {
+    const actorId = getCurrentActorIdForSolo(act);
+    handlePlayerAction(actorId, act);
+  } else if (myRole === 'host') {
+    handlePlayerAction(myId, act);
+  } else {
+    const actId = 'a_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    pub(`action/${myId}`, { actId, by: myId, act }, false);
+  }
+}
+
+function getCurrentActorIdForSolo(act) {
+  if (act.type === 'roll_off') {
+    const next = G.players.find(p => p.rollOff === null);
+    return next ? next.id : G.players[0].id;
+  }
+  if (act.type === 'trade_respond' && G.pendingTrade) return G.pendingTrade.toId;
+  if (G.pendingDebt) return G.pendingDebt.debtorId;
+  return G.players[G.turnIdx].id;
+}
+
+// =========================================================================
+// 6. CORE GAME ENGINE (HOST-AUTHORITATIVE)
+// =========================================================================
+function addLog(msg, cls = '') {
+  G.logs.unshift({ msg, cls });
+  if (G.logs.length > 45) G.logs.pop();
+}
+
+function getPlayer(id) { return G.players.find(p => p.id === id); }
+function curPlayer() { return G.players[G.turnIdx]; }
+function getColorMeta(cid) { return PLAYER_COLORS.find(c => c.id === cid) || PLAYER_COLORS[0]; }
+function randDie() { return Math.floor(Math.random() * 6) + 1; }
+
+function groupTiles(group) { return BOARD.filter(t => t.group === group); }
+function ownsFullGroup(playerId, group) {
+  return groupTiles(group).every(t => G.props[t.idx].ownerId === playerId);
+}
+function groupHasMortgage(group) {
+  return groupTiles(group).some(t => G.props[t.idx].mortgaged);
+}
+function groupHasBuildings(group) {
+  return groupTiles(group).some(t => G.props[t.idx].houses > 0 || G.props[t.idx].hotel);
+}
+
+function calcRent(tileIdx) {
+  const t = BOARD[tileIdx];
+  const ps = G.props[tileIdx];
+  if (!ps || !ps.ownerId || ps.mortgaged) return 0;
+
+  if (t.type === 'land') {
+    if (ps.hotel) return t.rentHotel;
+    if (ps.houses > 0) return t.rentHouse[ps.houses - 1];
+    const ownedInGroup = groupTiles(t.group).filter(x => G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
+    return t.rentLand[Math.max(0, Math.min(ownedInGroup - 1, t.rentLand.length - 1))];
+  }
+  if (t.type === 'utility') {
+    const cnt = BOARD.filter(x => x.type === 'utility' && G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
+    return cnt >= 2 ? 450 : 180;
+  }
+  if (t.type === 'plantation') {
+    const cnt = BOARD.filter(x => x.type === 'plantation' && G.props[x.idx].ownerId === ps.ownerId && !G.props[x.idx].mortgaged).length;
+    return [180, 350, 700, 1400][Math.max(0, Math.min(cnt - 1, 3))];
+  }
+  return 0;
+}
+
+function handlePlayerAction(actorId, act) {
+  if (!G || G.phase === 'GAME_OVER') return;
+  const actor = getPlayer(actorId);
+  if (!actor || actor.bankrupt) return;
+
+  // 1) ROLL-OFF PHASE
+  if (G.phase === 'ROLL_OFF') {
+    if (act.type !== 'roll_off' || actor.rollOff !== null) return;
+    const d1 = randDie(), d2 = randDie();
+    G.dice = [d1, d2];
+    actor.rollOff = d1 + d2;
+    addLog(`🎲 ${actor.name} membaling ${d1} + ${d2} = ${d1 + d2} untuk undian giliran.`);
+
+    if (G.players.every(p => p.rollOff !== null)) {
+      // Sort highest first (small random jitter for ties)
+      G.players.forEach(p => { p._tie = Math.random(); });
+      G.players.sort((a, b) => (b.rollOff - a.rollOff) || (b._tie - a._tie));
+      G.players.forEach(p => delete p._tie);
+      G.turnIdx = 0;
+      G.phase = 'PRE_ROLL';
+      addLog(`🏆 ${G.players[0].name} mendapat balingan tertinggi (${G.players[0].rollOff}) dan memulakan permainan!`, 'good');
+    }
+    syncState();
+    return;
+  }
+
+  // 2) PENDING TRADE RESPONSE
+  if (act.type === 'trade_respond') {
+    if (!G.pendingTrade || G.pendingTrade.toId !== actorId) return;
+    const tr = G.pendingTrade;
+    const fromP = getPlayer(tr.fromId);
+    const toP = getPlayer(tr.toId);
+    if (act.accept) {
+      // Validate again
+      const ok = fromP.cash >= tr.offerCash && toP.cash >= tr.reqCash
+        && tr.offerProps.every(i => G.props[i].ownerId === fromP.id && G.props[i].houses === 0 && !G.props[i].hotel)
+        && tr.reqProps.every(i => G.props[i].ownerId === toP.id && G.props[i].houses === 0 && !G.props[i].hotel);
+      if (ok) {
+        fromP.cash = fromP.cash - tr.offerCash + tr.reqCash;
+        toP.cash = toP.cash - tr.reqCash + tr.offerCash;
+        tr.offerProps.forEach(i => { G.props[i].ownerId = toP.id; });
+        tr.reqProps.forEach(i => { G.props[i].ownerId = fromP.id; });
+        addLog(`🤝 Barter berjaya antara ${fromP.name} & ${toP.name}!`, 'trade');
+      } else {
+        addLog(`Barter gagal kerana aset/baki berubah.`, 'bad');
+      }
+    } else {
+      addLog(`❌ ${toP.name} menolak tawaran barter daripada ${fromP.name}.`, 'trade');
+    }
+    G.pendingTrade = null;
+    syncState();
+    return;
+  }
+
+  if (act.type === 'trade_cancel') {
+    if (G.pendingTrade && G.pendingTrade.fromId === actorId) {
+      G.pendingTrade = null;
+      addLog(`${actor.name} membatalkan tawaran barter.`, 'trade');
+      syncState();
+    }
+    return;
+  }
+
+  // Block other actions while trade popup pending
+  if (G.pendingTrade) return;
+
+  // 3) ASSET MANAGEMENT (Allowed for current player or debtor during their turn)
+  const canManage = (curPlayer().id === actorId) || (G.pendingDebt && G.pendingDebt.debtorId === actorId);
+  if (canManage && ['build_house','sell_house','build_hotel','sell_hotel','mortgage','redeem'].includes(act.type)) {
+    handleAssetAction(actor, act);
+    syncState();
+    return;
+  }
+
+  // 4) DEBT RESOLUTION
+  if (G.phase === 'DEBT') {
+    if (!G.pendingDebt || G.pendingDebt.debtorId !== actorId) return;
+    if (act.type === 'pay_debt') {
+      if (actor.cash < G.pendingDebt.amount) return;
+      actor.cash -= G.pendingDebt.amount;
+      if (G.pendingDebt.creditorId !== 'BANK') {
+        const cred = getPlayer(G.pendingDebt.creditorId);
+        if (cred && !cred.bankrupt) cred.cash += G.pendingDebt.amount;
+      }
+      addLog(`✅ ${actor.name} melunaskan hutang RM${G.pendingDebt.amount} (${G.pendingDebt.reason}).`, 'good');
+      G.pendingDebt = null;
+      finishResolutionAfterAction();
+      syncState();
+    } else if (act.type === 'declare_bankrupt') {
+      executeBankruptcy(actor, G.pendingDebt.creditorId);
+      G.pendingDebt = null;
+      if (!checkWinCondition()) advanceTurn();
+      syncState();
+    }
+    return;
+  }
+
+  // From here on, only current turn player can act
+  if (curPlayer().id !== actorId) return;
+
+  // 5) PROPOSE BARTER (Strictly PRE_ROLL before rolling dice)
+  if (act.type === 'trade_propose') {
+    if (G.phase !== 'PRE_ROLL') return;
+    const target = getPlayer(act.toId);
+    if (!target || target.bankrupt || target.id === actor.id) return;
+    const offerCash = Math.max(0, Math.floor(Number(act.offerCash) || 0));
+    const reqCash = Math.max(0, Math.floor(Number(act.reqCash) || 0));
+    const offerProps = (act.offerProps || []).filter(i => G.props[i] && G.props[i].ownerId === actor.id && G.props[i].houses === 0 && !G.props[i].hotel);
+    const reqProps = (act.reqProps || []).filter(i => G.props[i] && G.props[i].ownerId === target.id && G.props[i].houses === 0 && !G.props[i].hotel);
+    if (offerCash > actor.cash || reqCash > target.cash) return;
+    if (offerProps.length === 0 && reqProps.length === 0 && offerCash === 0 && reqCash === 0) return;
+
+    G.pendingTrade = {
+      uid: 'tr_' + Date.now(),
+      fromId: actor.id,
+      toId: target.id,
+      offerProps,
+      offerCash,
+      reqProps,
+      reqCash
+    };
+    addLog(`🤝 ${actor.name} menghantar tawaran barter kepada ${target.name}.`, 'trade');
+    syncState();
+    return;
+  }
+
+  // 6) PAY JAIL BAIL (RM400) BEFORE ROLLING
+  if (act.type === 'pay_jail_bail') {
+    if (G.phase !== 'PRE_ROLL' || !actor.inJail || actor.cash < 400) return;
+    actor.cash -= 400;
+    actor.inJail = false;
+    actor.jailTurns = 0;
+    addLog(`🔓 ${actor.name} membayar denda RM400 untuk keluar dari Penjara! Sila baling dadu.`, 'good');
+    syncState();
+    return;
+  }
+
+  // 7) ROLL DICE
+  if (act.type === 'roll_dice') {
+    if (G.phase !== 'PRE_ROLL') return;
+    const d1 = randDie(), d2 = randDie();
+    const total = d1 + d2;
+    const isDouble = d1 === d2;
+    G.dice = [d1, d2];
+
+    // If inside Jail
+    if (actor.inJail) {
+      if (isDouble) {
+        actor.inJail = false;
+        actor.jailTurns = 0;
+        G.hasExtraRoll = false;
+        addLog(`🎲 ${actor.name} dapat DOUBLE (${d1}+${d2}) dan bebas dari Penjara! Bergerak ${total} petak.`, 'good');
+        movePlayerSteps(actor, total, true);
+      } else {
+        actor.jailTurns += 1;
+        if (actor.jailTurns >= 3) {
+          actor.inJail = false;
+          actor.jailTurns = 0;
+          addLog(`⛓️ ${actor.name} gagal dapat double (percubaan ke-3). Wajib bayar RM400 dan keluar bergerak ${total} petak.`, 'bad');
+          chargePlayer(actor, 'BANK', 400, 'Denda keluar Penjara (3 giliran)');
+          if (G.phase !== 'DEBT') {
+            movePlayerSteps(actor, total, true);
+          } else {
+            // Still move them out onto board
+            actor.pos = (actor.pos + total) % 40;
+          }
+        } else {
+          addLog(`⛓️ ${actor.name} baling ${d1}+${d2}. Masih dalam Penjara (${actor.jailTurns}/3).`);
+          G.phase = 'END_TURN';
+        }
+      }
+      syncState();
+      return;
+    }
+
+    // Normal roll
+    if (isDouble) {
+      G.doublesCount += 1;
+      if (G.doublesCount >= 3) {
+        addLog(`🚨 ${actor.name} baling DOUBLE 3 kali berturut-turut (${d1}+${d2})! Langsung masuk PENJARA!`, 'bad');
+        sendToJail(actor);
+        syncState();
+        return;
+      }
+      G.hasExtraRoll = true;
+      addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — dapat baling sekali lagi selepas petak ini!`, 'good');
+    } else {
+      G.hasExtraRoll = false;
+      addLog(`🎲 ${actor.name} baling ${d1} + ${d2} = ${total}.`);
+    }
+
+    movePlayerSteps(actor, total, true);
+    syncState();
+    return;
+  }
+
+  // 8) BUY / SKIP PROPERTY
+  if (act.type === 'buy_property') {
+    if (G.phase !== 'BUY_DECISION' || G.pendingBuyTile === null) return;
+    const t = BOARD[G.pendingBuyTile];
+    const ps = G.props[t.idx];
+    if (ps.ownerId !== null || actor.cash < t.price) return;
+    actor.cash -= t.price;
+    ps.ownerId = actor.id;
+    G.pendingBuyTile = null;
+    addLog(`🏡 ${actor.name} membeli ${t.name} dengan harga RM${t.price}.`, 'good');
+    finishResolutionAfterAction();
+    syncState();
+    return;
+  }
+
+  if (act.type === 'skip_buy') {
+    if (G.phase !== 'BUY_DECISION') return;
+    const t = BOARD[G.pendingBuyTile];
+    G.pendingBuyTile = null;
+    addLog(`${actor.name} memilih untuk tidak membeli ${t.name}.`);
+    finishResolutionAfterAction();
+    syncState();
+    return;
+  }
+
+  // 9) END TURN
+  if (act.type === 'end_turn') {
+    if (G.phase !== 'END_TURN') return;
+    advanceTurn();
+    syncState();
+  }
+}
+
+function sendToJail(player) {
+  player.pos = 10;
+  player.inJail = true;
+  player.jailTurns = 0;
+  G.doublesCount = 0;
+  G.hasExtraRoll = false;
+  G.pendingBuyTile = null;
+  G.phase = 'END_TURN';
+}
+
+function movePlayerSteps(player, steps, collectStart) {
+  const oldPos = player.pos;
+  let newPos = (oldPos + steps) % 40;
+  if (newPos < 0) newPos += 40;
+
+  if (collectStart && steps > 0 && (oldPos + steps >= 40)) {
+    player.cash += 1400;
+    addLog(`🏁 ${player.name} melepasi/berhenti di MULA — terima RM1,400!`, 'good');
+  }
+
+  player.pos = newPos;
+  resolveLandingTile(player);
+}
+
+function resolveLandingTile(player) {
+  const t = BOARD[player.pos];
+
+  if (t.type === 'start' || t.type === 'jail') {
+    if (t.type === 'jail') addLog(`${player.name} cuma melawat di Penjara.`);
+    finishResolutionAfterAction();
+    return;
+  }
+
+  if (t.type === 'gotojail') {
+    addLog(`🚓 ${player.name} berhenti di KE PENJARA — terus masuk Penjara!`, 'bad');
+    sendToJail(player);
+    return;
+  }
+
+  if (t.type === 'tax') {
+    addLog(`💸 ${player.name} berhenti di ${t.name} — bayar RM${t.amount}.`, 'bad');
+    chargePlayer(player, 'BANK', t.amount, t.name);
+    if (G.phase !== 'DEBT') finishResolutionAfterAction();
+    return;
+  }
+
+  if (t.type === 'decision') {
+    drawDecisionCard(player);
+    return;
+  }
+
+  // Buyable: land / utility / plantation
+  const ps = G.props[t.idx];
+  if (ps.ownerId === null) {
+    G.pendingBuyTile = t.idx;
+    G.phase = 'BUY_DECISION';
+    return;
+  }
+
+  if (ps.ownerId === player.id) {
+    addLog(`${player.name} berhenti di hartanah sendiri (${t.name}).`);
+    finishResolutionAfterAction();
+    return;
+  }
+
+  if (ps.mortgaged) {
+    addLog(`${player.name} berhenti di ${t.name}, tetapi tanah sedang digadai (tiada sewa).`);
+    finishResolutionAfterAction();
+    return;
+  }
+
+  const owner = getPlayer(ps.ownerId);
+  const rent = calcRent(t.idx);
+  addLog(`💰 ${player.name} berhenti di ${t.name} milik ${owner.name} — sewa RM${rent}.`, 'bad');
+  chargePlayer(player, owner.id, rent, `Sewa ${t.name}`);
+  if (G.phase !== 'DEBT') finishResolutionAfterAction();
+}
+
+function drawDecisionCard(player) {
+  if (G.deck.length === 0) G.deck = shuffle(DECISION_CARDS.map(c => c.id));
+  const cardId = G.deck.shift();
+  G.deck.push(cardId); // Return to bottom of deck
+  const card = DECISION_CARDS.find(c => c.id === cardId);
+
+  G.lastCard = { uid: 'c_' + Date.now() + '_' + cardId, cardId, playerName: player.name };
+  addLog(`❓ [Kad #${card.id}] ${player.name}: "${card.ms}"`, 'card-evt');
+
+  if (card.kind === 'gain') {
+    player.cash += card.amount;
+    finishResolutionAfterAction();
+  } else if (card.kind === 'pay') {
+    chargePlayer(player, 'BANK', card.amount, card.ms);
+    if (G.phase !== 'DEBT') finishResolutionAfterAction();
+  } else if (card.kind === 'jail') {
+    sendToJail(player);
+  } else if (card.kind === 'goto_start') {
+    player.pos = 0;
+    player.cash += card.amount;
+    finishResolutionAfterAction();
+  } else if (card.kind === 'move') {
+    movePlayerSteps(player, card.steps, card.steps > 0);
+  } else if (card.kind === 'repairs') {
+    let hCnt = 0, htCnt = 0;
+    Object.values(G.props).forEach(ps => {
+      if (ps.ownerId === player.id) {
+        hCnt += ps.houses;
+        if (ps.hotel) htCnt += 1;
+      }
+    });
+    const total = hCnt * card.house + htCnt * card.hotel;
+    if (total > 0) {
+      addLog(`🔧 Jumlah bayaran bangunan ${player.name}: ${hCnt} rumah + ${htCnt} hotel = RM${total}.`, 'bad');
+      chargePlayer(player, 'BANK', total, card.ms);
+      if (G.phase !== 'DEBT') finishResolutionAfterAction();
+    } else {
+      addLog(`🔧 ${player.name} tiada rumah atau hotel — bayaran RM0.`);
+      finishResolutionAfterAction();
+    }
+  } else if (card.kind === 'collect_all') {
+    let collected = 0;
+    G.players.forEach(other => {
+      if (other.id !== player.id && !other.bankrupt) {
+        const paid = Math.min(other.cash, card.amount);
+        other.cash -= paid;
+        collected += paid;
+      }
+    });
+    player.cash += collected;
+    addLog(`💵 ${player.name} mengutip jumlah komisen RM${collected} daripada pemain lain.`, 'good');
+    finishResolutionAfterAction();
+  }
+}
+
+function chargePlayer(debtor, creditorId, amount, reason) {
+  if (debtor.cash >= amount) {
+    debtor.cash -= amount;
+    if (creditorId !== 'BANK') {
+      const cred = getPlayer(creditorId);
+      if (cred && !cred.bankrupt) cred.cash += amount;
+    }
+  } else {
+    G.pendingDebt = { debtorId: debtor.id, creditorId, amount, reason };
+    G.phase = 'DEBT';
+    addLog(`⚠️ ${debtor.name} tidak cukup tunai (perlu RM${amount}). Gadai tanah/jual bangunan atau isytihar bankrap!`, 'bad');
+  }
+}
+
+function finishResolutionAfterAction() {
+  if (G.phase === 'DEBT' || G.phase === 'GAME_OVER') return;
+  const p = curPlayer();
+  if (G.hasExtraRoll && !p.inJail && !p.bankrupt) {
+    G.hasExtraRoll = false;
+    G.phase = 'PRE_ROLL';
+  } else {
+    G.phase = 'END_TURN';
+  }
+}
+
+function advanceTurn() {
+  G.doublesCount = 0;
+  G.hasExtraRoll = false;
+  G.pendingBuyTile = null;
+  const total = G.players.length;
+  for (let step = 1; step <= total; step++) {
+    const nextIdx = (G.turnIdx + step) % total;
+    if (!G.players[nextIdx].bankrupt) {
+      G.turnIdx = nextIdx;
+      G.phase = 'PRE_ROLL';
+      return;
+    }
+  }
+}
+
+function executeBankruptcy(debtor, creditorId) {
+  debtor.bankrupt = true;
+  const cred = creditorId === 'BANK' ? null : getPlayer(creditorId);
+  let liquidated = debtor.cash;
+  debtor.cash = 0;
+
+  Object.keys(G.props).forEach(k => {
+    const idx = Number(k);
+    const ps = G.props[idx];
+    if (ps.ownerId === debtor.id) {
+      const t = BOARD[idx];
+      if (ps.houses > 0) {
+        liquidated += Math.floor((ps.houses * t.houseCost) / 2);
+        G.bank.houses += ps.houses;
+        ps.houses = 0;
+      }
+      if (ps.hotel) {
+        liquidated += Math.floor((5 * t.houseCost) / 2);
+        G.bank.hotels += 1;
+        ps.hotel = false;
+      }
+      if (cred && !cred.bankrupt) {
+        ps.ownerId = cred.id;
+      } else {
+        ps.ownerId = null;
+        ps.mortgaged = false;
+      }
+    }
+  });
+
+  if (cred && !cred.bankrupt) {
+    cred.cash += Math.max(0, liquidated);
+    addLog(`💀 ${debtor.name} BANKRAP! Semua aset & baki RM${Math.max(0, liquidated)} diserahkan kepada ${cred.name}.`, 'bad');
+  } else {
+    addLog(`💀 ${debtor.name} BANKRAP kepada Bank! Semua tanah kembali dibuka untuk dibeli.`, 'bad');
+  }
+}
+
+function checkWinCondition() {
+  const alive = G.players.filter(p => !p.bankrupt);
+  if (alive.length === 1) {
+    G.winnerId = alive[0].id;
+    G.phase = 'GAME_OVER';
+    addLog(`👑 TAMAT PERMAINAN! ${alive[0].name} ialah JUARA SAIDINA EXTREME!`, 'good');
+    return true;
+  }
+  return false;
+}
+
+function handleAssetAction(actor, act) {
+  const idx = Number(act.tileIdx);
+  const t = BOARD[idx];
+  const ps = G.props[idx];
+  if (!t || !ps || ps.ownerId !== actor.id) return;
+
+  if (act.type === 'build_house') {
+    if (t.type !== 'land') return;
+    if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
+    if (ps.hotel || ps.houses >= 4) return;
+    if (G.bank.houses <= 0 || actor.cash < t.houseCost) return;
+    actor.cash -= t.houseCost;
+    ps.houses += 1;
+    G.bank.houses -= 1;
+    addLog(`🏠 ${actor.name} membina rumah ke-${ps.houses} di ${t.name} (RM${t.houseCost}).`, 'good');
+  } else if (act.type === 'sell_house') {
+    if (t.type !== 'land' || ps.houses <= 0) return;
+    const refund = Math.floor(t.houseCost / 2);
+    ps.houses -= 1;
+    G.bank.houses += 1;
+    actor.cash += refund;
+    addLog(`🔨 ${actor.name} menjual 1 rumah di ${t.name} (+RM${refund}).`);
+  } else if (act.type === 'build_hotel') {
+    if (t.type !== 'land') return;
+    if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
+    // Rule: setiap tanah dalam kumpulan warna mesti lengkap 4 rumah dulu
+    const allReady = groupTiles(t.group).every(x => G.props[x.idx].houses === 4 || G.props[x.idx].hotel);
+    if (!allReady || ps.hotel || ps.houses !== 4) return;
+    if (G.bank.hotels <= 0 || actor.cash < t.houseCost) return;
+    actor.cash -= t.houseCost;
+    ps.houses = 0;
+    ps.hotel = true;
+    G.bank.houses += 4;
+    G.bank.hotels -= 1;
+    addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (RM${t.houseCost})!`, 'good');
+  } else if (act.type === 'sell_hotel') {
+    if (t.type !== 'land' || !ps.hotel) return;
+    ps.hotel = false;
+    G.bank.hotels += 1;
+    if (G.bank.houses >= 4) {
+      ps.houses = 4;
+      G.bank.houses -= 4;
+      const refund = Math.floor(t.houseCost / 2);
+      actor.cash += refund;
+      addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund}).`);
+    } else {
+      const refund = Math.floor((5 * t.houseCost) / 2);
+      actor.cash += refund;
+      addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund}).`);
+    }
+  } else if (act.type === 'mortgage') {
+    if (ps.mortgaged) return;
+    if (t.type === 'land' && groupHasBuildings(t.group)) return;
+    ps.mortgaged = true;
+    actor.cash += t.mortgage;
+    addLog(`🏦 ${actor.name} menggadai ${t.name} kepada Bank (+RM${t.mortgage}).`);
+  } else if (act.type === 'redeem') {
+    if (!ps.mortgaged) return;
+    const cost = t.mortgage + t.interest;
+    if (actor.cash < cost) return;
+    actor.cash -= cost;
+    ps.mortgaged = false;
+    addLog(`✅ ${actor.name} menebus gadaian ${t.name} (RM${cost} termasuk faedah).`, 'good');
+  }
+}
+
+// =========================================================================
+// 7. RENDERING UI
+// =========================================================================
+function isMyTurnControl() {
+  if (!G) return false;
+  if (mode === 'solo') return true;
+  if (G.phase === 'ROLL_OFF') {
+    const me = getPlayer(myId);
+    return me && me.rollOff === null;
+  }
+  if (G.phase === 'DEBT') return G.pendingDebt && G.pendingDebt.debtorId === myId;
+  return curPlayer() && curPlayer().id === myId;
+}
+
+function activeActorId() {
+  if (mode === 'solo') {
+    if (G.phase === 'DEBT' && G.pendingDebt) return G.pendingDebt.debtorId;
+    return curPlayer().id;
+  }
+  return myId;
+}
+
+function renderAll() {
+  if (!G) return;
+  renderBoardTokensAndOwners();
+  renderCenterStage();
+  renderPlayersList();
+  renderActionPanel();
+  renderLogs();
+  checkPopupTriggers();
+}
+
+function renderBoardTokensAndOwners() {
+  // Clear token layers
+  BOARD.forEach(t => {
+    const tokEl = document.getElementById(`tok_${t.idx}`);
+    if (tokEl) tokEl.innerHTML = '';
+
+    const tileEl = document.getElementById(`tile_${t.idx}`);
+    const ps = G.props[t.idx];
+    if (ps) {
+      tileEl.classList.toggle('mortgaged', !!ps.mortgaged);
+      const ownerBar = document.getElementById(`owner_${t.idx}`);
+      if (ownerBar) {
+        ownerBar.style.background = ps.ownerId ? getColorMeta(getPlayer(ps.ownerId).color).hex : 'transparent';
+      }
+      if (t.type === 'land') {
+        const cbar = document.getElementById(`cbar_${t.idx}`);
+        if (cbar) {
+          cbar.innerHTML = '';
+          if (ps.hotel) {
+            const hp = document.createElement('span');
+            hp.className = 'hotel-pip';
+            cbar.appendChild(hp);
+          } else {
+            for (let i = 0; i < ps.houses; i++) {
+              const p = document.createElement('span');
+              p.className = 'house-pip';
+              cbar.appendChild(p);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // Draw player tokens
+  G.players.forEach(p => {
+    if (p.bankrupt) return;
+    const cm = getColorMeta(p.color);
+    const tokEl = document.getElementById(`tok_${p.pos}`);
+    if (!tokEl) return;
+    const dot = document.createElement('div');
+    dot.className = 'board-token';
+    dot.style.background = cm.hex;
+    dot.style.color = cm.text;
+    dot.title = p.name;
+    dot.textContent = p.name.charAt(0).toUpperCase();
+    tokEl.appendChild(dot);
+  });
+}
+
+function renderCenterStage() {
+  document.getElementById('die1').textContent = G.dice[0];
+  document.getElementById('die2').textContent = G.dice[1];
+  document.getElementById('stockHouse').textContent = `🏠 Rumah: ${G.bank.houses}/30`;
+  document.getElementById('stockHotel').textContent = `🏨 Hotel: ${G.bank.hotels}/12`;
+
+  const pill = document.getElementById('turnPill');
+  if (G.phase === 'ROLL_OFF') {
+    const pending = G.players.filter(p => p.rollOff === null).length;
+    pill.textContent = `Undian Giliran (${pending} pemain belum baling)`;
+  } else if (G.phase === 'GAME_OVER') {
+    const w = getPlayer(G.winnerId);
+    pill.textContent = `👑 JUARA: ${w ? w.name : '-'}`;
+  } else {
+    const cp = curPlayer();
+    pill.textContent = `Giliran: ${cp.name}${cp.inJail ? ' (PENJARA)' : ''}`;
+  }
+}
+
+function renderPlayersList() {
+  const box = document.getElementById('playersList');
+  box.innerHTML = '';
+  G.players.forEach((p, idx) => {
+    const cm = getColorMeta(p.color);
+    const propCount = Object.values(G.props).filter(x => x.ownerId === p.id).length;
+    const isActive = G.phase !== 'ROLL_OFF' && G.phase !== 'GAME_OVER' && idx === G.turnIdx;
+    const div = document.createElement('div');
+    div.className = 'p-box' + (isActive ? ' active' : '') + (p.bankrupt ? ' bankrupt' : '');
+    div.innerHTML = `
+      <div class="p-head">
+        <span class="token-dot" style="background:${cm.hex};"></span>
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(p.name)}</span>
+        ${mode === 'online' && p.id === myId ? '<span class="badge badge-me">ANDA</span>' : ''}
+        ${p.inJail ? '<span class="badge badge-jail">PENJARA</span>' : ''}
+      </div>
+      <div class="p-cash">RM ${p.cash.toLocaleString()}</div>
+      <div class="p-meta">${BOARD[p.pos].name} • ${propCount} Aset</div>
+    `;
+    box.appendChild(div);
+  });
+}
+
+function renderActionPanel() {
+  const panel = document.getElementById('actionPanel');
+  const phaseTag = document.getElementById('phaseTag');
+  panel.innerHTML = '';
+  showGameBanner('');
+
+  const cp = curPlayer();
+  const canAct = isMyTurnControl();
+
+  if (G.phase === 'GAME_OVER') {
+    const w = getPlayer(G.winnerId);
+    phaseTag.textContent = 'TAMAT';
+    showGameBanner(`👑 Tahniah ${w ? w.name : ''}! Anda memenangi SAIDINA EXTREME!`, 'success');
+    panel.innerHTML = `<button class="btn full" onclick="leaveEverything()">Kembali ke Lobby Utama</button>`;
+    return;
+  }
+
+  if (G.pendingTrade) {
+    phaseTag.textContent = 'RUNDINGAN BARTER';
+    const fromP = getPlayer(G.pendingTrade.fromId);
+    const toP = getPlayer(G.pendingTrade.toId);
+    showGameBanner(`🤝 Menunggu jawapan barter ${toP.name} kepada tawaran ${fromP.name}...`, 'info');
+    if (mode === 'solo' || G.pendingTrade.toId === myId) {
+      panel.innerHTML = `<button class="btn btn-amber full" onclick="openIncomingTradeModal()">Buka Tawaran Barter (${esc(toP.name)})</button>`;
+    } else if (G.pendingTrade.fromId === myId) {
+      panel.innerHTML = `<button class="btn btn-sec full" onclick="sendAction({type:'trade_cancel'})">Batal Tawaran Barter</button>`;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Sedang berunding...</div>`;
+    }
+    return;
+  }
+
+  if (G.phase === 'ROLL_OFF') {
+    phaseTag.textContent = 'UNDIAN GILIRAN';
+    if (canAct) {
+      const nextP = mode === 'solo' ? G.players.find(p => p.rollOff === null) : getPlayer(myId);
+      panel.innerHTML = `<button class="btn btn-green full" onclick="sendAction({type:'roll_off'})">🎲 Baling Dadu Undian (${esc(nextP.name)})</button>`;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu pemain lain baling dadu undian...</div>`;
+    }
+    return;
+  }
+
+  if (G.phase === 'DEBT' && G.pendingDebt) {
+    phaseTag.textContent = 'SELESAI HUTANG';
+    const deb = getPlayer(G.pendingDebt.debtorId);
+    showGameBanner(`⚠️ ${deb.name} perlu bayar RM${G.pendingDebt.amount} (${G.pendingDebt.reason}). Tunai semasa: RM${deb.cash}.`, 'error');
+    if (canAct) {
+      const enough = deb.cash >= G.pendingDebt.amount;
+      panel.innerHTML = `
+        <button class="btn btn-green full" ${enough ? '' : 'disabled'} onclick="sendAction({type:'pay_debt'})">Bayar Hutang RM${G.pendingDebt.amount}</button>
+        <button class="btn btn-sec" onclick="openManageModal()">Urus / Gadai Aset</button>
+        <button class="btn btn-red" onclick="confirmBankrupt()">Isytihar Bankrap</button>
+      `;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(deb.name)} menyelesaikan hutang...</div>`;
+    }
+    return;
+  }
+
+  if (G.phase === 'PRE_ROLL') {
+    phaseTag.textContent = G.doublesCount > 0 ? `BALING SEMULA (DOUBLE #${G.doublesCount})` : 'SEBELUM BALING';
+    if (canAct) {
+      let html = '';
+      if (cp.inJail) {
+        html += `<button class="btn btn-amber full" ${cp.cash >= 400 ? '' : 'disabled'} onclick="sendAction({type:'pay_jail_bail'})">🔓 Bayar RM400 Keluar Penjara</button>`;
+        html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Cuba Baling Double (${cp.jailTurns + 1}/3)</button>`;
+      } else {
+        html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Baling Dadu (${esc(cp.name)})</button>`;
+      }
+      html += `<button class="btn btn-amber" onclick="openBarterModal()">🤝 Barter</button>`;
+      html += `<button class="btn btn-sec" onclick="openManageModal()">🏗️ Urus Aset</button>`;
+      panel.innerHTML = html;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(cp.name)} membaling dadu...</div>`;
+    }
+    return;
+  }
+
+  if (G.phase === 'BUY_DECISION' && G.pendingBuyTile !== null) {
+    const t = BOARD[G.pendingBuyTile];
+    phaseTag.textContent = 'BELI HARTANAH';
+    showGameBanner(`🏡 ${cp.name} berhenti di ${t.name} (Harga: RM${t.price}).`, 'info');
+    if (canAct) {
+      const canBuy = cp.cash >= t.price;
+      panel.innerHTML = `
+        <button class="btn btn-green" ${canBuy ? '' : 'disabled'} onclick="sendAction({type:'buy_property'})">Beli RM${t.price}</button>
+        <button class="btn btn-sec" onclick="sendAction({type:'skip_buy'})">Tolak / Lepas</button>
+        <button class="btn btn-sec full" onclick="openTileModal(${t.idx})">Lihat Kad Geran ${esc(t.name)}</button>
+      `;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(cp.name)} buat keputusan beli ${esc(t.name)}...</div>`;
+    }
+    return;
+  }
+
+  if (G.phase === 'END_TURN') {
+    phaseTag.textContent = 'TAMAT GILIRAN';
+    if (canAct) {
+      panel.innerHTML = `
+        <button class="btn full" onclick="sendAction({type:'end_turn'})">Tamat Giliran (${esc(cp.name)}) →</button>
+        <button class="btn btn-sec full" onclick="openManageModal()">🏗️ Urus Aset / Bina Rumah &amp; Hotel</button>
+      `;
+    } else {
+      panel.innerHTML = `<div class="full" style="text-align:center; font-size:0.82rem; color:var(--muted); padding:8px;">Menunggu ${esc(cp.name)} menamatkan giliran...</div>`;
+    }
+  }
+}
+
+function renderLogs() {
+  const box = document.getElementById('logBox');
+  box.innerHTML = G.logs.map(l => `<div class="log-item ${l.cls || ''}">${esc(l.msg)}</div>`).join('');
+}
+
+function checkPopupTriggers() {
+  if (G.lastCard && G.lastCard.uid !== lastSeenCardUid) {
+    lastSeenCardUid = G.lastCard.uid;
+    openDecisionCardModal(G.lastCard);
+    return;
+  }
+  if (G.pendingTrade && G.pendingTrade.uid !== lastSeenTradeUid) {
+    if (mode === 'solo' || G.pendingTrade.toId === myId) {
+      lastSeenTradeUid = G.pendingTrade.uid;
+      openIncomingTradeModal();
+    }
+  }
+}
+
+// =========================================================================
+// 8. MODALS (TITLE DEED, DECISION CARD, MANAGE ASSETS, BARTER)
+// =========================================================================
+function openModal(html, closable = true) {
+  modalClosable = closable;
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBg').classList.remove('hidden');
+}
+function closeModal() {
+  document.getElementById('modalBg').classList.add('hidden');
+}
+
+function openTileModal(idx) {
+  const t = BOARD[idx];
+  const ps = G ? G.props[idx] : null;
+  const owner = ps && ps.ownerId ? getPlayer(ps.ownerId) : null;
+
+  if (!['land','utility','plantation'].includes(t.type)) {
+    openModal(`
+      <div class="modal-head"><h3>${t.icon} ${esc(t.name)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+      <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
+        ${t.type === 'start' ? 'Setiap kali lalu atau berhenti di MULA, pemain memungut RM1,400.' : ''}
+        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini wajib membayar RM${t.amount} kepada Bank.` : ''}
+        ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM400 atau baling double dalam 3 giliran.' : ''}
+        ${t.type === 'gotojail' ? 'Terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
+        ${t.type === 'decision' ? 'Cabut 1 keping Kad Keputusan dari dek dan ikut arahannya.' : ''}
+      </p>
+    `);
+    return;
+  }
+
+  let bannerBg = '#16a34a', bannerTxt = '#fff', rowsHtml = '';
+  if (t.type === 'land') {
+    const gm = GROUP_META[t.group];
+    bannerBg = gm.bg; bannerTxt = gm.text;
+    rowsHtml = `
+      <div class="deed-row"><span>Harga Beli Tanah</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Sewa 1 Tanah</span><strong>RM ${t.rentLand[0]}</strong></div>
+      <div class="deed-row"><span>Sewa 2 Tanah (warna sama)</span><strong>RM ${t.rentLand[1]}</strong></div>
+      ${t.rentLand[2] ? `<div class="deed-row"><span>Sewa 3 Tanah (warna sama)</span><strong>RM ${t.rentLand[2]}</strong></div>` : ''}
+      <div class="deed-row"><span>Sewa 1 Rumah</span><strong>RM ${t.rentHouse[0]}</strong></div>
+      <div class="deed-row"><span>Sewa 2 Rumah</span><strong>RM ${t.rentHouse[1]}</strong></div>
+      <div class="deed-row"><span>Sewa 3 Rumah</span><strong>RM ${t.rentHouse[2]}</strong></div>
+      <div class="deed-row"><span>Sewa 4 Rumah</span><strong>RM ${t.rentHouse[3]}</strong></div>
+      <div class="deed-row"><span>Sewa Hotel</span><strong>RM ${t.rentHotel}</strong></div>
+      <div class="deed-row"><span>Kos Bina 1 Rumah / Hotel</span><strong>RM ${t.houseCost}</strong></div>
+    `;
+  } else if (t.type === 'utility') {
+    bannerBg = '#a3e635'; bannerTxt = '#0f172a';
+    rowsHtml = `
+      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Sewa 1 Kemudahan</span><strong>RM 180</strong></div>
+      <div class="deed-row"><span>Sewa 2 Kemudahan</span><strong>RM 450</strong></div>
+    `;
+  } else {
+    bannerBg = '#65a30d'; bannerTxt = '#fff';
+    rowsHtml = `
+      <div class="deed-row"><span>Harga Beli</span><strong>RM ${t.price}</strong></div>
+      <div class="deed-row"><span>Sewa 1 Ladang</span><strong>RM 180</strong></div>
+      <div class="deed-row"><span>Sewa 2 Ladang</span><strong>RM 350</strong></div>
+      <div class="deed-row"><span>Sewa 3 Ladang</span><strong>RM 700</strong></div>
+      <div class="deed-row"><span>Sewa 4 Ladang</span><strong>RM 1,400</strong></div>
+    `;
+  }
+
+  const statusLine = owner
+    ? `Pemilik: <strong>${esc(owner.name)}</strong> ${ps.mortgaged ? '(DIGADAI)' : (ps.hotel ? '• 🏨 Hotel' : (ps.houses ? `• 🏠 ${ps.houses} Rumah` : ''))}`
+    : 'Status: <strong>Belum Dimiliki</strong>';
+
+  openModal(`
+    <div class="modal-head"><h3>Surat Hakmilik #${t.deedNo}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="deed-card">
+      <div class="deed-banner" style="background:${bannerBg}; color:${bannerTxt};">
+        ${esc(t.name)}
+        <small>${esc(t.street || '')}</small>
+      </div>
+      <div class="deed-body">${rowsHtml}</div>
+      <div class="deed-foot">
+        <span>Gadaian: RM ${t.mortgage}</span>
+        <span>Faedah Tebus: RM ${t.interest}</span>
+      </div>
+    </div>
+    <div style="margin-top:10px; font-size:0.84rem; text-align:center; color:var(--muted);">${statusLine}</div>
+  `);
+}
+
+function openDecisionCardModal(info) {
+  const card = DECISION_CARDS.find(c => c.id === info.cardId);
+  if (!card) return;
+  openModal(`
+    <div class="modal-head"><h3>Kad Keputusan #${card.id}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px; text-align:center;">Dicabut oleh <strong>${esc(info.playerName)}</strong></div>
+    <div class="dec-card">
+      <div class="dec-head">KEPUTUSAN • DECISION</div>
+      <div class="dec-ms">${esc(card.ms)}</div>
+      <div class="dec-en">${esc(card.en)}</div>
+    </div>
+    <button class="btn" onclick="closeModal()">OK, Faham</button>
+  `);
+}
+
+function openManageModal() {
+  const pid = activeActorId();
+  const player = getPlayer(pid);
+  if (!player) return;
+
+  const ownedIdxs = Object.keys(G.props).map(Number).filter(i => G.props[i].ownerId === pid);
+  let body = '';
+
+  if (ownedIdxs.length === 0) {
+    body = `<p style="color:var(--muted); font-size:0.85rem; text-align:center; padding:18px 0;">${esc(player.name)} belum memiliki sebarang tanah, ladang atau utiliti.</p>`;
+  } else {
+    ownedIdxs.forEach(idx => {
+      const t = BOARD[idx];
+      const ps = G.props[idx];
+      const swatch = t.type === 'land' ? GROUP_META[t.group].bg : (t.type === 'utility' ? '#a3e635' : '#65a30d');
+      const status = ps.mortgaged ? 'DIGADAI' : (ps.hotel ? '🏨 1 Hotel' : (ps.houses > 0 ? `🏠 ${ps.houses} Rumah` : 'Tanah Kosong'));
+
+      let btns = '';
+      if (t.type === 'land') {
+        const fullSet = ownsFullGroup(pid, t.group);
+        const anyMort = groupHasMortgage(t.group);
+        const canHouse = fullSet && !anyMort && !ps.hotel && ps.houses < 4 && G.bank.houses > 0 && player.cash >= t.houseCost;
+        const all4 = fullSet && !anyMort && groupTiles(t.group).every(x => G.props[x.idx].houses === 4 || G.props[x.idx].hotel);
+        const canHotel = all4 && !ps.hotel && ps.houses === 4 && G.bank.hotels > 0 && player.cash >= t.houseCost;
+
+        if (!ps.hotel && ps.houses < 4) {
+          btns += `<button class="btn btn-green btn-sm" ${canHouse ? '' : 'disabled'} onclick="doManage('build_house',${idx})">+Rumah (RM${t.houseCost})</button>`;
+        }
+        if (ps.houses === 4 && !ps.hotel) {
+          btns += `<button class="btn btn-amber btn-sm" ${canHotel ? '' : 'disabled'} onclick="doManage('build_hotel',${idx})">+Hotel (RM${t.houseCost})</button>`;
+        }
+        if (ps.houses > 0) {
+          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_house',${idx})">Jual Rumah (+RM${Math.floor(t.houseCost/2)})</button>`;
+        }
+        if (ps.hotel) {
+          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_hotel',${idx})">Jual Hotel</button>`;
+        }
+      }
+
+      if (!ps.mortgaged) {
+        const canMort = (t.type !== 'land') || !groupHasBuildings(t.group);
+        btns += `<button class="btn btn-red btn-sm" ${canMort ? '' : 'disabled'} onclick="doManage('mortgage',${idx})">Gadai (+RM${t.mortgage})</button>`;
+      } else {
+        const redeemCost = t.mortgage + t.interest;
+        btns += `<button class="btn btn-sm" ${player.cash >= redeemCost ? '' : 'disabled'} onclick="doManage('redeem',${idx})">Tebus (RM${redeemCost})</button>`;
+      }
+
+      body += `
+        <div class="asset-item">
+          <div class="asset-top">
+            <div class="asset-tag"><span class="swatch" style="background:${swatch};"></span>${esc(t.name)}</div>
+            <span style="font-size:0.74rem; color:var(--muted);">${status}</span>
+          </div>
+          <div class="asset-btns">${btns}</div>
+        </div>
+      `;
+    });
+  }
+
+  openModal(`
+    <div class="modal-head"><h3>Urus Aset — ${esc(player.name)} (RM${player.cash.toLocaleString()})</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:10px;">
+      Syarat: Lengkapkan 1 set warna untuk bina rumah; lengkapkan 4 rumah pada setiap tanah warna sama sebelum naik taraf Hotel.
+    </div>
+    ${body}
+  `);
+}
+
+function doManage(type, tileIdx) {
+  sendAction({ type, tileIdx });
+  setTimeout(() => { if (!document.getElementById('modalBg').classList.contains('hidden')) openManageModal(); }, 120);
+}
+
+// ==================== BARTER MODAL ====================
+function openBarterModal() {
+  const meId = activeActorId();
+  const me = getPlayer(meId);
+  const others = G.players.filter(p => p.id !== meId && !p.bankrupt);
+  if (others.length === 0) return;
+
+  const targetOptions = others.map(p => `<option value="${p.id}">${esc(p.name)} (RM${p.cash.toLocaleString()})</option>`).join('');
+  openModal(`
+    <div class="modal-head"><h3>🤝 Sistem Barter (Sebelum Baling Dadu)</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field">
+      <label>Pilih Pemain Untuk Barter</label>
+      <select id="barterTarget" onchange="renderBarterLists()">${targetOptions}</select>
+    </div>
+    <div class="field">
+      <label>Aset Yang Anda Tawarkan (${esc(me.name)})</label>
+      <div id="barterMyProps" class="check-list"></div>
+    </div>
+    <div class="field">
+      <label>Wang Tunai Anda Tawarkan (Maks RM${me.cash})</label>
+      <input id="barterOfferCash" type="number" min="0" max="${me.cash}" step="10" value="0" />
+    </div>
+    <div class="field">
+      <label>Aset Yang Anda Minta</label>
+      <div id="barterTheirProps" class="check-list"></div>
+    </div>
+    <div class="field">
+      <label>Wang Tunai Anda Minta (RM)</label>
+      <input id="barterReqCash" type="number" min="0" step="10" value="0" />
+    </div>
+    <div style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">Nota: Hanya tanah kosong (tiada rumah/hotel), ladang &amp; utiliti boleh dibarter.</div>
+    <button class="btn btn-amber" onclick="submitBarterOffer()">Hantar Tawaran Barter</button>
+  `);
+  renderBarterLists();
+}
+
+function renderBarterLists() {
+  const meId = activeActorId();
+  const targetId = document.getElementById('barterTarget').value;
+  fillPropChecks('barterMyProps', meId, 'myP');
+  fillPropChecks('barterTheirProps', targetId, 'thP');
+}
+
+function fillPropChecks(elId, ownerId, prefix) {
+  const box = document.getElementById(elId);
+  const idxs = Object.keys(G.props).map(Number).filter(i => {
+    const ps = G.props[i];
+    return ps.ownerId === ownerId && ps.houses === 0 && !ps.hotel;
+  });
+  if (idxs.length === 0) {
+    box.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); padding:6px;">Tiada aset layak dibarter.</div>`;
+    return;
+  }
+  box.innerHTML = idxs.map(i => {
+    const t = BOARD[i];
+    const mort = G.props[i].mortgaged ? ' [GADAI]' : '';
+    return `<label class="check-row"><input type="checkbox" name="${prefix}" value="${i}" /><span>${esc(t.name)}${mort}</span></label>`;
+  }).join('');
+}
+
+function submitBarterOffer() {
+  const toId = document.getElementById('barterTarget').value;
+  const offerProps = [...document.querySelectorAll('input[name="myP"]:checked')].map(el => Number(el.value));
+  const reqProps = [...document.querySelectorAll('input[name="thP"]:checked')].map(el => Number(el.value));
+  const offerCash = Math.max(0, parseInt(document.getElementById('barterOfferCash').value, 10) || 0);
+  const reqCash = Math.max(0, parseInt(document.getElementById('barterReqCash').value, 10) || 0);
+
+  if (offerProps.length === 0 && reqProps.length === 0 && offerCash === 0 && reqCash === 0) {
+    alert('Pilih sekurang-kurangnya satu aset atau jumlah wang untuk barter.');
+    return;
+  }
+  closeModal();
+  sendAction({ type: 'trade_propose', toId, offerProps, offerCash, reqProps, reqCash });
+}
+
+function openIncomingTradeModal() {
+  const tr = G.pendingTrade;
+  if (!tr) return;
+  const fromP = getPlayer(tr.fromId);
+  const toP = getPlayer(tr.toId);
+  const fmtList = (arr, cash) => {
+    const items = arr.map(i => BOARD[i].name + (G.props[i].mortgaged ? ' (Gadai)' : ''));
+    if (cash > 0) items.push(`Tunai RM${cash.toLocaleString()}`);
+    return items.length ? items.join(', ') : 'Tiada';
+  };
+
+  openModal(`
+    <div class="modal-head"><h3>🤝 Tawaran Barter Untuk ${esc(toP.name)}</h3></div>
+    <div class="asset-item">
+      <div style="font-size:0.76rem; color:var(--muted);">${esc(fromP.name)} MENAWARKAN:</div>
+      <div style="font-weight:700; margin-top:4px; color:#4ade80;">${esc(fmtList(tr.offerProps, tr.offerCash))}</div>
+    </div>
+    <div class="asset-item">
+      <div style="font-size:0.76rem; color:var(--muted);">${esc(fromP.name)} MEMINTA DARIPADA ${esc(toP.name)}:</div>
+      <div style="font-weight:700; margin-top:4px; color:#fbbf24;">${esc(fmtList(tr.reqProps, tr.reqCash))}</div>
+    </div>
+    <div class="action-grid" style="margin-top:12px;">
+      <button class="btn btn-green" onclick="closeModal(); sendAction({type:'trade_respond', accept:true})">✓ Terima Barter</button>
+      <button class="btn btn-red" onclick="closeModal(); sendAction({type:'trade_respond', accept:false})">✕ Tolak</button>
+    </div>
+  `, false);
+}
+
+function confirmBankrupt() {
+  if (confirm('Pasti nak isytihar BANKRAP? Semua aset akan diserahkan dan anda terkeluar dari permainan.')) {
+    sendAction({ type: 'declare_bankrupt' });
+  }
+}
+
+function confirmLeave() {
+  if (confirm('Keluar daripada permainan semasa?')) leaveEverything();
+}
+
+function leaveEverything() {
+  isLeaving = true;
+  if (mode === 'online' && myRole === 'host' && client && client.connected && roomCode) {
+    pub('event', { type: 'host_closed' }, false);
+    pub('lobby', '', true);
+    pub('state', '', true);
+  }
+  setTimeout(() => {
+    disconnectNet();
+    G = null;
+    mode = null;
+    myRole = null;
+    roomCode = '';
+    lobbyPlayers = [];
+    lobbyValidated = false;
+    lastSeenCardUid = null;
+    lastSeenTradeUid = null;
+    closeModal();
+    document.getElementById('gameView').classList.add('hidden');
+    document.getElementById('lobbyView').classList.remove('hidden');
+    document.getElementById('waitingRoom').classList.add('hidden');
+    document.getElementById('setupForms').classList.remove('hidden');
+    if (window.history.replaceState) window.history.replaceState({}, document.title, window.location.pathname);
+  }, 150);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+initApp();
+</script>
+</body>
+</html>
