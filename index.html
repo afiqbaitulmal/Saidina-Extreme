@@ -478,6 +478,7 @@
     .p-box.bankrupt { opacity: 0.4; text-decoration: line-through; }
     .p-head { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
     .p-cash { font-size: 0.98rem; font-weight: 800; color: #4ade80; }
+    .p-wealth { font-size: 0.73rem; font-weight: 700; color: #fbbf24; margin-top: 2px; }
     .p-meta { font-size: 0.71rem; color: var(--muted); margin-top: 2px; line-height: 1.3; }
     .badge {
       display: inline-block;
@@ -638,6 +639,30 @@
     .swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
     .asset-btns { display: flex; flex-wrap: wrap; gap: 5px; }
 
+    .wealth-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .wealth-cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+    }
+    .wealth-cell span { display: block; color: var(--muted); font-size: 0.69rem; margin-bottom: 2px; }
+    .wealth-cell strong { font-size: 0.9rem; }
+    .wealth-total {
+      grid-column: 1 / -1;
+      border-color: rgba(251,191,36,0.45);
+      background: rgba(251,191,36,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     .check-list {
       max-height: 140px;
       overflow-y: auto;
@@ -668,7 +693,7 @@
   <div class="lobby-card">
     <div class="brand">
       <h1>SAIDINA</h1>
-      <span>EXTREME • ONLINE v1.2</span>
+      <span>EXTREME • ONLINE v1.3</span>
       <p>40 Petak • 6 Pemain • Custom Rules &amp; Retro Audio</p>
     </div>
 
@@ -820,7 +845,7 @@
 
       <div class="card">
         <div class="card-title">
-          <span>Status Pemain (Klik untuk Bancian Tanah)</span>
+          <span>Status Pemain (Klik untuk Bancian &amp; Jumlah Nilai)</span>
           <span style="font-size:0.7rem;">Starter: RM10,000</span>
         </div>
         <div id="playersList" class="players-list"></div>
@@ -841,10 +866,12 @@
 
 <script>
 // =========================================================================
-// 0. RETRO AUDIO ENGINE (WEB AUDIO API — LIGHT CLASSIC BGM & FULL SFX)
+// 0. RETRO AUDIO ENGINE (WEB AUDIO API — 80% MASTER VOLUME + COMPRESSOR)
 // =========================================================================
 const AudioFX = (() => {
   let ctx = null;
+  let compNode = null;
+  let masterGain = null;
   let sfxOn = true;
   let bgmOn = true;
   let bgmTimer = null;
@@ -869,6 +896,19 @@ const AudioFX = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+
+      compNode = ctx.createDynamicsCompressor();
+      compNode.threshold.value = -10;
+      compNode.knee.value = 18;
+      compNode.ratio.value = 6;
+      compNode.attack.value = 0.005;
+      compNode.release.value = 0.15;
+
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.80; // 80% output level
+
+      compNode.connect(masterGain);
+      masterGain.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -876,9 +916,9 @@ const AudioFX = (() => {
     return ctx;
   }
 
-  function tone(freq, startOffset, dur, type = 'triangle', vol = 0.1, slideTo = null) {
+  function tone(freq, startOffset, dur, type = 'triangle', vol = 0.25, slideTo = null) {
     const c = ensureCtx();
-    if (!c || !freq) return;
+    if (!c || !freq || !compNode) return;
     const now = c.currentTime + startOffset;
     const osc = c.createOscillator();
     const g = c.createGain();
@@ -891,7 +931,7 @@ const AudioFX = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(g);
-    g.connect(c.destination);
+    g.connect(compNode);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
@@ -904,51 +944,51 @@ const AudioFX = (() => {
     switch (kind) {
       case 'dice':
         for (let i = 0; i < 4; i++) {
-          tone(340 + (i % 2) * 140 + Math.random() * 80, i * 0.045, 0.035, 'square', 0.055);
+          tone(340 + (i % 2) * 140 + Math.random() * 80, i * 0.045, 0.035, 'square', 0.22);
         }
         break;
       case 'move':
         [440, 494, 554, 622, 698].forEach((f, i) => {
-          tone(f, i * 0.062, 0.05, 'triangle', 0.09);
+          tone(f, i * 0.062, 0.05, 'triangle', 0.32);
         });
         break;
       case 'decision':
         [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, i) => {
-          tone(f, i * 0.065, 0.14, 'square', 0.065);
+          tone(f, i * 0.065, 0.14, 'square', 0.24);
         });
         break;
       case 'jail':
-        tone(740, 0.00, 0.14, 'sawtooth', 0.07, 520);
-        tone(740, 0.15, 0.14, 'sawtooth', 0.07, 520);
-        tone(180, 0.32, 0.28, 'square', 0.11, 75);
+        tone(740, 0.00, 0.14, 'sawtooth', 0.24, 520);
+        tone(740, 0.15, 0.14, 'sawtooth', 0.24, 520);
+        tone(180, 0.32, 0.28, 'square', 0.34, 75);
         break;
       case 'rent':
-        tone(659.25, 0.00, 0.11, 'square', 0.075);
-        tone(523.25, 0.12, 0.11, 'square', 0.075);
-        tone(392.00, 0.24, 0.22, 'triangle', 0.10);
+        tone(659.25, 0.00, 0.11, 'square', 0.26);
+        tone(523.25, 0.12, 0.11, 'square', 0.26);
+        tone(392.00, 0.24, 0.22, 'triangle', 0.34);
         break;
       case 'buy_offer':
-        tone(587.33, 0.00, 0.10, 'triangle', 0.095);
-        tone(880.00, 0.10, 0.18, 'triangle', 0.095);
+        tone(587.33, 0.00, 0.10, 'triangle', 0.32);
+        tone(880.00, 0.10, 0.18, 'triangle', 0.32);
         break;
       case 'buy_done':
-        tone(987.77, 0.00, 0.08, 'square', 0.07);
-        tone(1318.51, 0.08, 0.24, 'square', 0.075);
+        tone(987.77, 0.00, 0.08, 'square', 0.25);
+        tone(1318.51, 0.08, 0.24, 'square', 0.27);
         break;
       case 'barter':
-        tone(523.25, 0.00, 0.09, 'triangle', 0.095);
-        tone(659.25, 0.09, 0.09, 'triangle', 0.095);
-        tone(1046.50, 0.18, 0.18, 'triangle', 0.095);
+        tone(523.25, 0.00, 0.09, 'triangle', 0.32);
+        tone(659.25, 0.09, 0.09, 'triangle', 0.32);
+        tone(1046.50, 0.18, 0.18, 'triangle', 0.32);
         break;
       case 'happy':
         [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
-          tone(f, i * 0.075, i === 3 ? 0.28 : 0.10, 'triangle', 0.11);
+          tone(f, i * 0.075, i === 3 ? 0.28 : 0.10, 'triangle', 0.36);
         });
         break;
       case 'sad':
-        tone(392.00, 0.00, 0.16, 'triangle', 0.105, 370);
-        tone(369.99, 0.17, 0.16, 'triangle', 0.105, 349);
-        tone(349.23, 0.34, 0.34, 'triangle', 0.11, 293.66);
+        tone(392.00, 0.00, 0.16, 'triangle', 0.34, 370);
+        tone(369.99, 0.17, 0.16, 'triangle', 0.34, 349);
+        tone(349.23, 0.34, 0.34, 'triangle', 0.36, 293.66);
         break;
     }
   }
@@ -969,8 +1009,8 @@ const AudioFX = (() => {
       if (!bgmOn || !inGame || document.visibilityState === 'hidden') return;
       const m = MELODY[bgmStep % MELODY.length];
       const b = BASS[bgmStep % BASS.length];
-      if (m) tone(m, 0, 0.21, 'triangle', 0.026);
-      if (b) tone(b, 0, 0.24, 'sine', 0.022);
+      if (m) tone(m, 0, 0.21, 'triangle', 0.145);
+      if (b) tone(b, 0, 0.24, 'sine', 0.12);
       bgmStep = (bgmStep + 1) % MELODY.length;
     }, 250);
   }
@@ -1136,7 +1176,7 @@ const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_ROOT = 'saidina-extreme-v12';
+const TOPIC_ROOT = 'saidina-extreme-v13';
 
 // =========================================================================
 // 2. SESSION & NETWORK VARIABLES
@@ -1748,6 +1788,35 @@ function groupHasBuildings(group) {
   return groupTiles(group).some(t => G.props[t.idx].houses > 0 || G.props[t.idx].hotel);
 }
 
+// Kiraan Total Nilai Kekayaan Pemain (Tunai + Tanah/Ladang/Utiliti + Rumah/Hotel)
+function calcPlayerWealth(playerId) {
+  const p = getPlayer(playerId);
+  if (!p) return { cash: 0, landVal: 0, bldVal: 0, total: 0 };
+  let landVal = 0;
+  let bldVal = 0;
+
+  Object.keys(G.props).forEach(k => {
+    const idx = Number(k);
+    const ps = G.props[idx];
+    if (ps.ownerId === playerId) {
+      const t = BOARD[idx];
+      // Tanah/Ladang/Utiliti: nilai penuh jika bebas, separuh (tolak gadaian) jika digadai
+      landVal += ps.mortgaged ? Math.max(0, t.price - t.mortgage) : t.price;
+      if (t.type === 'land') {
+        if (ps.hotel) bldVal += 5 * t.houseCost;
+        else if (ps.houses > 0) bldVal += ps.houses * t.houseCost;
+      }
+    }
+  });
+
+  return {
+    cash: p.cash,
+    landVal,
+    bldVal,
+    total: p.cash + landVal + bldVal
+  };
+}
+
 function calcRentInfo(tileIdx) {
   const t = BOARD[tileIdx];
   const ps = G.props[tileIdx];
@@ -1840,7 +1909,7 @@ function handlePlayerAction(actorId, act) {
 
   if (G.pendingTrade) return;
 
-  // 3) CONFIRM PAY RENT POPUP (BUG FIXED)
+  // 3) CONFIRM PAY RENT POPUP
   if (G.phase === 'PAY_RENT') {
     if (act.type !== 'confirm_pay_rent' || !G.pendingRent || G.pendingRent.payerId !== actorId) return;
     const pr = G.pendingRent;
@@ -1871,7 +1940,7 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // 5) DEBT RESOLUTION (BUG FIXED)
+  // 5) DEBT RESOLUTION
   if (G.phase === 'DEBT') {
     if (!G.pendingDebt || G.pendingDebt.debtorId !== actorId) return;
     if (act.type === 'pay_debt') {
@@ -1996,7 +2065,6 @@ function handlePlayerAction(actorId, act) {
           syncState();
           return;
         } else {
-          // Round 1 bebas penjara
           G.doublesCount = 0;
           G.hasExtraRoll = false;
           addLog(`🎲 ${actor.name} baling ${d1}+${d2} (${total}) — Pusingan 1 bebas penjara.`);
@@ -2007,7 +2075,7 @@ function handlePlayerAction(actorId, act) {
         }
       }
       G.hasExtraRoll = true;
-      addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — tidak boleh beli/bayar sewa pada balingan double. Baling sekali lagi!`, 'good');
+      addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — tiada pembelian, sewa, bayaran atau kad keputusan. Baling sehingga nombor berbeza!`, 'good');
       const landSfx = movePlayerSteps(actor, total, true, { isDoubleMove: true, fromDecisionCard: false });
       setSfx('move', landSfx || 'happy');
     } else {
@@ -2102,13 +2170,22 @@ function resolveLandingTile(player, opts = {}) {
     return null;
   }
 
-  // RULE: Pusingan 1 bebas sepenuhnya (tiada beli tanah, sewa, kad keputusan, cukai, atau ke penjara)
+  // RULE: Pusingan 1 bebas sepenuhnya
   if (player.lap < 2) {
     if (t.type !== 'start') {
       addLog(`ℹ️ ${player.name} singgah di ${t.name} (Pusingan 1 — tiada jual beli, sewa, kad keputusan, cukai atau ke penjara).`);
     }
     finishResolutionAfterAction();
     return null;
+  }
+
+  // RULE: Balingan DOUBLE -> Kad Keputusan, cukai/bayaran, pembelian tanah, sewa & penjara TIDAK berfungsi
+  if (isDoubleMove) {
+    if (t.type !== 'start') {
+      addLog(`🎲 ${player.name} singgah di ${t.name} (balingan DOUBLE — kad keputusan, bayaran, sewa & belian tidak aktif). Baling lagi!`);
+    }
+    finishResolutionAfterAction();
+    return t.type === 'start' ? 'happy' : null;
   }
 
   if (t.type === 'start' || t.type === 'jail') {
@@ -2136,13 +2213,6 @@ function resolveLandingTile(player, opts = {}) {
 
   // Buyable: land / utility / plantation
   const ps = G.props[t.idx];
-
-  // RULE: Balingan double tidak boleh beli tanah / tidak dikenakan sewa / tidak bina aset
-  if (isDoubleMove) {
-    addLog(`🎲 ${player.name} singgah di ${t.name} (balingan DOUBLE — tiada pembelian/sewa). Sila baling seterusnya.`);
-    finishResolutionAfterAction();
-    return null;
-  }
 
   // Unowned property -> Buy Decision
   if (ps.ownerId === null) {
@@ -2323,12 +2393,12 @@ function executeBankruptcy(debtor, creditorId) {
     if (ps.ownerId === debtor.id) {
       const t = BOARD[idx];
       if (ps.houses > 0) {
-        liquidated += ps.houses * t.houseCost;
+        liquidated += Math.floor((ps.houses * t.houseCost) / 2);
         G.bank.houses += ps.houses;
         ps.houses = 0;
       }
       if (ps.hotel) {
-        liquidated += 5 * t.houseCost;
+        liquidated += Math.floor((5 * t.houseCost) / 2);
         G.bank.hotels += 1;
         ps.hotel = false;
       }
@@ -2378,17 +2448,26 @@ function handleAssetAction(actor, act) {
     actor.cash -= t.houseCost * qty;
     ps.houses += qty;
     G.bank.houses -= qty;
-    addLog(`🏠 ${actor.name} membina ${qty} rumah di ${t.name} (Jumlah: ${ps.houses}/4 • RM${(t.houseCost * qty).toLocaleString()}).`, 'good');
+
+    // RULE: Lepas beli rumah, pemain boleh jalan lagi (baling dadu semula)
+    G.buildableTile = null;
+    G.hotelEligibleThisLanding = false;
+    G.doublesCount = 0;
+    G.hasExtraRoll = false;
+    G.phase = 'PRE_ROLL';
+
+    addLog(`🏠 ${actor.name} membina ${qty} rumah di ${t.name} (Jumlah: ${ps.houses}/4 • RM${(t.houseCost * qty).toLocaleString()}) — boleh baling dadu & jalan lagi!`, 'good');
     setSfx('happy');
   } else if (act.type === 'sell_house') {
     if (t.type !== 'land' || ps.houses <= 0) return;
     const qty = Math.min(ps.houses, Math.max(1, Math.floor(Number(act.qty) || 1)));
-    const refund = t.houseCost * qty;
+    const unitRefund = Math.floor(t.houseCost / 2); // Separuh harga beli (50%)
+    const refund = unitRefund * qty;
     ps.houses -= qty;
     G.bank.houses += qty;
     actor.cash += refund;
     if (G.buildableTile === idx && ps.houses < 4) G.hotelEligibleThisLanding = false;
-    addLog(`🔨 ${actor.name} menjual ${qty} rumah di ${t.name} (+RM${refund.toLocaleString()}, harga beli penuh).`);
+    addLog(`🔨 ${actor.name} menjual ${qty} rumah di ${t.name} (+RM${refund.toLocaleString()}, separuh harga beli).`);
     setSfx('buy_done');
   } else if (act.type === 'build_hotel') {
     if (t.type !== 'land') return;
@@ -2402,8 +2481,15 @@ function handleAssetAction(actor, act) {
     ps.hotel = true;
     G.bank.houses += 4;
     G.bank.hotels -= 1;
+
+    // RULE: Lepas naik taraf hotel, pemain boleh jalan lagi
+    G.buildableTile = null;
     G.hotelEligibleThisLanding = false;
-    addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (4 rumah dilepaskan + RM${t.houseCost.toLocaleString()})!`, 'good');
+    G.doublesCount = 0;
+    G.hasExtraRoll = false;
+    G.phase = 'PRE_ROLL';
+
+    addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (4 rumah dilepaskan + RM${t.houseCost.toLocaleString()}) — boleh baling dadu & jalan lagi!`, 'good');
     setSfx('happy');
   } else if (act.type === 'sell_hotel') {
     if (t.type !== 'land' || !ps.hotel) return;
@@ -2412,11 +2498,11 @@ function handleAssetAction(actor, act) {
     if (G.bank.houses >= 4) {
       ps.houses = 4;
       G.bank.houses -= 4;
-      const refund = t.houseCost;
+      const refund = Math.floor(t.houseCost / 2); // Separuh harga upgrade hotel
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund.toLocaleString()}).`);
     } else {
-      const refund = 5 * t.houseCost;
+      const refund = Math.floor((5 * t.houseCost) / 2); // Separuh nilai penuh 5 unit
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund.toLocaleString()}).`);
     }
@@ -2541,6 +2627,7 @@ function renderPlayersList() {
   G.players.forEach((p, idx) => {
     const cm = getColorMeta(p.color);
     const propCount = Object.values(G.props).filter(x => x.ownerId === p.id).length;
+    const wealth = calcPlayerWealth(p.id);
     const isActive = G.phase !== 'ROLL_OFF' && G.phase !== 'GAME_OVER' && idx === G.turnIdx;
     const div = document.createElement('div');
     div.className = 'p-box' + (isActive ? ' active' : '') + (p.bankrupt ? ' bankrupt' : '');
@@ -2553,6 +2640,7 @@ function renderPlayersList() {
         ${p.inJail ? '<span class="badge badge-jail">PENJARA</span>' : ''}
       </div>
       <div class="p-cash">RM ${p.cash.toLocaleString()}</div>
+      <div class="p-wealth">Jumlah Nilai: RM ${wealth.total.toLocaleString()}</div>
       <div class="p-meta">
         ${BOARD[p.pos].name} • ${propCount} Aset
         <span class="badge badge-lap">P${p.lap}</span>
@@ -2827,6 +2915,7 @@ function openBuyHouseModal(idx) {
   const remCash = player.cash - totalCost;
   const nextHouses = ps.houses + selectedBuyQty;
   const newRent = t.rentHouse[nextHouses - 1];
+  const halfSell = Math.floor(t.houseCost / 2);
 
   openModal(`
     <div class="modal-head"><h3>🏠 Pengesahan Beli Rumah</h3><button class="close-x" onclick="closeModal()">✕</button></div>
@@ -2834,7 +2923,7 @@ function openBuyHouseModal(idx) {
       ${esc(t.name)}
       <small>Semasa: ${ps.houses}/4 Rumah • RM ${t.houseCost.toLocaleString()} / unit</small>
     </div>
-    <div style="font-size:0.8rem; color:var(--muted);">Pilih kuantiti rumah untuk dibina (Boleh beli terus sehingga 4):</div>
+    <div style="font-size:0.8rem; color:var(--muted);">Pilih kuantiti rumah untuk dibina (Selepas beli, anda boleh baling dadu &amp; jalan lagi):</div>
     <div class="qty-grid">${qBtns}</div>
     <div class="asset-item" style="font-size:0.83rem;">
       <div class="deed-row" style="border-color:var(--border);"><span>Kuantiti Dipilih</span><strong>${selectedBuyQty} Rumah (Jadi ${nextHouses}/4)</strong></div>
@@ -2843,7 +2932,7 @@ function openBuyHouseModal(idx) {
       <div class="deed-row" style="border:none;"><span>Kadar Sewa Baharu</span><strong style="color:#38bdf8;">RM ${newRent.toLocaleString()}</strong></div>
     </div>
     <div style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">
-      Nota: Jika ingin tukar/kurangkan unit kemudian, harga jual balik rumah adalah 100% sama dengan harga beli (RM ${t.houseCost.toLocaleString()}/unit).
+      Nota: Jika perlu jual balik rumah kemudian (contoh: tidak cukup tunai), harga jual balik ialah separuh harga beli (RM ${halfSell.toLocaleString()}/unit).
     </div>
     <div class="action-grid">
       <button class="btn btn-green" onclick="confirmBuyHouse(${idx})">✓ Sahkan Beli ${selectedBuyQty} Rumah</button>
@@ -2881,19 +2970,20 @@ function openSellHouseModal(idx) {
     qBtns += `<button class="qty-btn ${q === selectedSellQty ? 'selected' : ''}" ${ok ? '' : 'disabled'} onclick="pickSellQty(${idx},${q})">${q} Unit</button>`;
   }
 
-  const totalRefund = selectedSellQty * t.houseCost;
+  const unitRefund = Math.floor(t.houseCost / 2);
+  const totalRefund = selectedSellQty * unitRefund;
 
   openModal(`
-    <div class="modal-head"><h3>🔨 Tolak / Jual Rumah</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="modal-head"><h3>🔨 Jual Rumah Kepada Bank</h3><button class="close-x" onclick="closeModal()">✕</button></div>
     <div class="deed-banner" style="background:${gm.bg}; color:${gm.text}; border-radius:10px; margin-bottom:10px;">
       ${esc(t.name)}
-      <small>Semasa: ${ps.houses} Rumah • Harga Jual = Harga Beli (RM ${t.houseCost.toLocaleString()}/unit)</small>
+      <small>Semasa: ${ps.houses} Rumah • Harga Jual = 50% Harga Beli (RM ${unitRefund.toLocaleString()}/unit)</small>
     </div>
     <div style="font-size:0.8rem; color:var(--muted);">Pilih berapa unit rumah untuk dijual balik kepada Bank:</div>
     <div class="qty-grid">${qBtns}</div>
     <div class="asset-item" style="font-size:0.83rem;">
       <div class="deed-row" style="border-color:var(--border);"><span>Unit Dijual</span><strong>${selectedSellQty} Rumah (Baki: ${ps.houses - selectedSellQty})</strong></div>
-      <div class="deed-row" style="border:none;"><span>Wang Diterima (100%)</span><strong style="color:#4ade80;">+ RM ${totalRefund.toLocaleString()}</strong></div>
+      <div class="deed-row" style="border:none;"><span>Wang Diterima (50%)</span><strong style="color:#4ade80;">+ RM ${totalRefund.toLocaleString()}</strong></div>
     </div>
     <div class="action-grid">
       <button class="btn btn-amber" onclick="confirmSellHouse(${idx})">✓ Sahkan Jual (+RM ${totalRefund.toLocaleString()})</button>
@@ -2931,6 +3021,7 @@ function openBuyHotelModal(idx) {
       <div class="deed-row" style="border-color:var(--border);"><span>Baki Tunai Selepas</span><strong style="color:#4ade80;">RM ${(player.cash - t.houseCost).toLocaleString()}</strong></div>
       <div class="deed-row" style="border:none;"><span>Kadar Sewa Hotel</span><strong style="color:#38bdf8;">RM ${t.rentHotel.toLocaleString()}</strong></div>
     </div>
+    <div style="font-size:0.73rem; color:var(--muted); margin-bottom:10px;">Selepas naik taraf Hotel, anda boleh baling dadu &amp; jalan lagi.</div>
     <div class="action-grid">
       <button class="btn btn-amber" onclick="closeModal(); sendAction({type:'build_hotel', tileIdx:${idx}})">✓ Sahkan Naik Taraf Hotel</button>
       <button class="btn btn-sec" onclick="closeModal()">Batal</button>
@@ -2943,6 +3034,7 @@ function openPlayerAssetsModal(pid) {
   if (!p) return;
   const cm = getColorMeta(p.color);
   const ownedIdxs = Object.keys(G.props).map(Number).filter(i => G.props[i].ownerId === pid);
+  const wealth = calcPlayerWealth(pid);
 
   let listHtml = '';
   if (ownedIdxs.length === 0) {
@@ -2991,17 +3083,22 @@ function openPlayerAssetsModal(pid) {
     <div class="modal-head">
       <div style="display:flex; align-items:center; gap:8px;">
         <span class="token-dot" style="background:${cm.hex}; width:18px; height:18px;"></span>
-        <h3>Bancian Aset — ${esc(p.name)}</h3>
+        <h3>Bancian Aset — ${esc(p.name)} (P${p.lap})</h3>
       </div>
       <button class="close-x" onclick="closeModal()">✕</button>
     </div>
-    <div class="asset-item" style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:10px;">
-      <span>Tunai: <strong style="color:#4ade80;">RM ${p.cash.toLocaleString()}</strong></span>
-      <span>Pusingan: <strong style="color:#7dd3fc;">P${p.lap}</strong></span>
-      <span>Aset: <strong>${ownedIdxs.length}</strong></span>
+    <div class="wealth-grid">
+      <div class="wealth-cell"><span>Tunai Semasa</span><strong style="color:#4ade80;">RM ${wealth.cash.toLocaleString()}</strong></div>
+      <div class="wealth-cell"><span>Nilai Tanah / Ladang / Utiliti</span><strong style="color:#7dd3fc;">RM ${wealth.landVal.toLocaleString()}</strong></div>
+      <div class="wealth-cell"><span>Nilai Rumah &amp; Hotel</span><strong style="color:#c4b5fd;">RM ${wealth.bldVal.toLocaleString()}</strong></div>
+      <div class="wealth-cell"><span>Bilangan Geran</span><strong>${ownedIdxs.length} Aset</strong></div>
+      <div class="wealth-cell wealth-total">
+        <span style="margin:0; font-size:0.76rem; color:#fde68a; font-weight:700;">JUMLAH KESELURUHAN (TUNAI + ASET)</span>
+        <strong style="color:#fbbf24; font-size:1.05rem;">RM ${wealth.total.toLocaleString()}</strong>
+      </div>
     </div>
     <div style="font-size:0.72rem; color:var(--muted); margin-bottom:8px;">Sentuh mana-mana aset di bawah untuk lihat kad geran penuh:</div>
-    <div style="max-height:46vh; overflow-y:auto;">${listHtml}</div>
+    <div style="max-height:42vh; overflow-y:auto;">${listHtml}</div>
     ${canBarterNow ? `<button class="btn btn-amber" style="margin-top:10px;" onclick="openBarterModal('${p.id}')">🤝 Tawar Barter Dengan ${esc(p.name)}</button>` : ''}
   `, true, 'player_assets');
 }
@@ -3016,10 +3113,10 @@ function openTileModal(idx) {
       <div class="modal-head"><h3>${t.icon} ${esc(t.name)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
       <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
         ${t.type === 'start' ? 'Setiap kali lalu atau berhenti di MULA, pemain memungut RM1,400 dan masuk ke pusingan seterusnya.' : ''}
-        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini (bermula Pusingan 2) wajib membayar RM${t.amount.toLocaleString()} kepada Bank.` : ''}
+        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini (bermula Pusingan 2, bukan balingan double) wajib membayar RM${t.amount.toLocaleString()} kepada Bank.` : ''}
         ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM500 terus untuk bebas atau cuba baling double sehingga 3 kali (jika gagal ketiga-tiganya, denda RM1,000). Mula bergerak pada pusingan seterusnya.' : ''}
-        ${t.type === 'gotojail' ? 'Bermula Pusingan 2, terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
-        ${t.type === 'decision' ? 'Bermula Pusingan 2, cabut 1 keping Kad Keputusan. Jika kad menggerakkan anda ke petak lain, tiada pembelian tanah atau bayaran sewa dikenakan.' : ''}
+        ${t.type === 'gotojail' ? 'Bermula Pusingan 2 (bukan balingan double), terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
+        ${t.type === 'decision' ? 'Bermula Pusingan 2 (bukan balingan double), cabut 1 keping Kad Keputusan. Jika kad menggerakkan anda ke petak lain, tiada pembelian tanah atau bayaran sewa dikenakan.' : ''}
       </p>
     `);
     return;
@@ -3119,6 +3216,7 @@ function openManageModal() {
         const anyMort = groupHasMortgage(t.group);
         const canHouse = isHere && fullSet && !anyMort && !ps.hotel && ps.houses < 4 && G.bank.houses > 0 && player.cash >= t.houseCost;
         const canHotel = isHere && G.hotelEligibleThisLanding && fullSet && !anyMort && !ps.hotel && ps.houses === 4 && G.bank.hotels > 0 && player.cash >= t.houseCost;
+        const halfCost = Math.floor(t.houseCost / 2);
 
         if (!ps.hotel && ps.houses < 4) {
           btns += `<button class="btn btn-green btn-sm" ${canHouse ? '' : 'disabled'} onclick="openBuyHouseModal(${idx})">+Rumah (RM${t.houseCost})</button>`;
@@ -3127,10 +3225,10 @@ function openManageModal() {
           btns += `<button class="btn btn-amber btn-sm" ${canHotel ? '' : 'disabled'} onclick="openBuyHotelModal(${idx})">+Hotel (RM${t.houseCost})</button>`;
         }
         if (ps.houses > 0) {
-          btns += `<button class="btn btn-sec btn-sm" onclick="openSellHouseModal(${idx})">Jual Rumah (+RM${t.houseCost}/u)</button>`;
+          btns += `<button class="btn btn-sec btn-sm" onclick="openSellHouseModal(${idx})">Jual Rumah (+RM${halfCost}/u)</button>`;
         }
         if (ps.hotel) {
-          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_hotel',${idx})">Jual Hotel (+RM${t.houseCost})</button>`;
+          btns += `<button class="btn btn-sec btn-sm" onclick="doManage('sell_hotel',${idx})">Jual Hotel (+RM${halfCost})</button>`;
         }
       }
 
@@ -3161,9 +3259,9 @@ function openManageModal() {
   openModal(`
     <div class="modal-head"><h3>Urus Aset — ${esc(player.name)} (RM${player.cash.toLocaleString()})</h3><button class="close-x" onclick="closeModal()">✕</button></div>
     <div style="font-size:0.74rem; color:var(--muted); margin-bottom:10px; line-height:1.4;">
-      • Bina rumah: Wajib lengkap 1 set warna &amp; <strong>berhenti di tapak tersebut</strong> (boleh beli 1–4 unit).<br>
+      • Bina rumah: Wajib lengkap 1 set warna &amp; <strong>berhenti di tapak tersebut</strong> (selepas beli, boleh jalan lagi).<br>
       • Naik taraf Hotel: Wajib <strong>berhenti semula di tapak</strong> yang sudah lengkap 4 rumah dari pusingan lalu.<br>
-      • Jual rumah: Pulangan 100% harga beli. Harga gadai kekal ikut geran.
+      • Jual rumah/hotel: Pulangan <strong>separuh harga (50%)</strong> daripada harga beli. Harga gadai kekal ikut geran.
     </div>
     ${body}
   `, true, 'manage');
