@@ -128,6 +128,8 @@
     .btn-sec { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
     .btn-sec:hover:not(:disabled) { background: #262f40; }
     .btn-sm { padding: 7px 10px; font-size: 0.78rem; width: auto; }
+    .btn-audio { padding: 6px 9px; font-size: 0.74rem; width: auto; }
+    .btn-audio.off { opacity: 0.5; color: var(--muted); }
 
     .alert {
       padding: 9px 12px;
@@ -331,7 +333,6 @@
       pointer-events: none;
       z-index: 20;
     }
-    /* Positioned on inner rim facing green center so text stays clear */
     .tile.side-bottom .tokens-layer { top: -12px; left: -3px; right: -3px; }
     .tile.side-top .tokens-layer    { bottom: -12px; left: -3px; right: -3px; }
     .tile.side-left .tokens-layer   { right: -13px; top: -3px; bottom: -3px; flex-direction: column; }
@@ -457,6 +458,7 @@
       justify-content: space-between;
       align-items: center;
     }
+    .top-bar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .action-grid .full { grid-column: 1 / -1; }
@@ -553,7 +555,6 @@
       flex-shrink: 0;
     }
 
-    /* Deed Card Style */
     .deed-card {
       background: #f8fafc;
       color: #0f172a;
@@ -567,7 +568,6 @@
     .deed-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
     .deed-foot { background: #dc2626; color: #fff; padding: 8px 14px; font-size: 0.78rem; display: flex; justify-content: space-between; font-weight: 700; }
 
-    /* Decision Card Style */
     .dec-card {
       background: #f8fafc;
       color: #0f172a;
@@ -581,7 +581,6 @@
     .dec-ms { font-size: 1.02rem; font-weight: 800; margin-bottom: 8px; line-height: 1.35; }
     .dec-en { font-size: 0.82rem; font-style: italic; color: #475569; }
 
-    /* Rent Bill Box */
     .rent-box {
       background: var(--bg);
       border: 2px solid var(--red);
@@ -608,7 +607,6 @@
       font-size: 0.82rem;
     }
 
-    /* Quantity Selector */
     .qty-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -628,7 +626,6 @@
     .qty-btn.selected { border-color: var(--green); background: rgba(34,197,94,0.18); color: #86efac; }
     .qty-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
-    /* Manage / Trade Lists */
     .asset-item {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -671,8 +668,8 @@
   <div class="lobby-card">
     <div class="brand">
       <h1>SAIDINA</h1>
-      <span>EXTREME • ONLINE v1.1</span>
-      <p>40 Petak • 6 Pemain • Custom Rules &amp; Barter</p>
+      <span>EXTREME • ONLINE v1.2</span>
+      <p>40 Petak • 6 Pemain • Custom Rules &amp; Retro Audio</p>
     </div>
 
     <div id="lobbyAlert" class="alert"></div>
@@ -799,12 +796,16 @@
 
     <!-- RIGHT: CONTROLS, PLAYERS, LOG -->
     <div class="side-col">
-      <div class="card" style="padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div>
+      <div class="card" style="padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="min-width:140px; flex:1;">
           <strong id="modeBadge" style="font-size:0.84rem; color:#fde047;">SAIDINA EXTREME</strong>
-          <div id="subBadge" style="font-size:0.72rem; color:var(--muted);">Sentuh petak untuk geran • Sentuh pemain untuk bancian aset</div>
+          <div id="subBadge" style="font-size:0.71rem; color:var(--muted);">Sentuh petak untuk geran • Sentuh pemain untuk bancian</div>
         </div>
-        <button class="btn btn-sec btn-sm" onclick="confirmLeave()">Keluar</button>
+        <div class="top-bar-actions">
+          <button id="btnBgmToggle" class="btn btn-sec btn-audio" onclick="toggleBgm()">🎵 BGM</button>
+          <button id="btnSfxToggle" class="btn btn-sec btn-audio" onclick="toggleSfx()">🔊 SFX</button>
+          <button class="btn btn-sec btn-sm" onclick="confirmLeave()">Keluar</button>
+        </div>
       </div>
 
       <div id="gameBanner" class="alert"></div>
@@ -839,6 +840,195 @@
 </div>
 
 <script>
+// =========================================================================
+// 0. RETRO AUDIO ENGINE (WEB AUDIO API — LIGHT CLASSIC BGM & FULL SFX)
+// =========================================================================
+const AudioFX = (() => {
+  let ctx = null;
+  let sfxOn = true;
+  let bgmOn = true;
+  let bgmTimer = null;
+  let bgmStep = 0;
+  let inGame = false;
+
+  const MELODY = [
+    523.25, 0, 659.25, 783.99, 659.25, 0, 523.25, 587.33,
+    659.25, 0, 587.33, 523.25, 440.00, 0, 392.00, 0,
+    523.25, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
+    587.33, 659.25, 523.25, 0, 523.25, 0, 0, 0
+  ];
+  const BASS = [
+    261.63, 0, 196.00, 0, 261.63, 0, 196.00, 0,
+    220.00, 0, 164.81, 0, 174.61, 0, 196.00, 0,
+    261.63, 0, 196.00, 0, 174.61, 0, 220.00, 0,
+    196.00, 0, 246.94, 0, 261.63, 0, 196.00, 0
+  ];
+
+  function ensureCtx() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function tone(freq, startOffset, dur, type = 'triangle', vol = 0.1, slideTo = null) {
+    const c = ensureCtx();
+    if (!c || !freq) return;
+    const now = c.currentTime + startOffset;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function play(kind) {
+    if (!sfxOn) return;
+    const c = ensureCtx();
+    if (!c) return;
+
+    switch (kind) {
+      case 'dice':
+        for (let i = 0; i < 4; i++) {
+          tone(340 + (i % 2) * 140 + Math.random() * 80, i * 0.045, 0.035, 'square', 0.055);
+        }
+        break;
+      case 'move':
+        [440, 494, 554, 622, 698].forEach((f, i) => {
+          tone(f, i * 0.062, 0.05, 'triangle', 0.09);
+        });
+        break;
+      case 'decision':
+        [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, i) => {
+          tone(f, i * 0.065, 0.14, 'square', 0.065);
+        });
+        break;
+      case 'jail':
+        tone(740, 0.00, 0.14, 'sawtooth', 0.07, 520);
+        tone(740, 0.15, 0.14, 'sawtooth', 0.07, 520);
+        tone(180, 0.32, 0.28, 'square', 0.11, 75);
+        break;
+      case 'rent':
+        tone(659.25, 0.00, 0.11, 'square', 0.075);
+        tone(523.25, 0.12, 0.11, 'square', 0.075);
+        tone(392.00, 0.24, 0.22, 'triangle', 0.10);
+        break;
+      case 'buy_offer':
+        tone(587.33, 0.00, 0.10, 'triangle', 0.095);
+        tone(880.00, 0.10, 0.18, 'triangle', 0.095);
+        break;
+      case 'buy_done':
+        tone(987.77, 0.00, 0.08, 'square', 0.07);
+        tone(1318.51, 0.08, 0.24, 'square', 0.075);
+        break;
+      case 'barter':
+        tone(523.25, 0.00, 0.09, 'triangle', 0.095);
+        tone(659.25, 0.09, 0.09, 'triangle', 0.095);
+        tone(1046.50, 0.18, 0.18, 'triangle', 0.095);
+        break;
+      case 'happy':
+        [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+          tone(f, i * 0.075, i === 3 ? 0.28 : 0.10, 'triangle', 0.11);
+        });
+        break;
+      case 'sad':
+        tone(392.00, 0.00, 0.16, 'triangle', 0.105, 370);
+        tone(369.99, 0.17, 0.16, 'triangle', 0.105, 349);
+        tone(349.23, 0.34, 0.34, 'triangle', 0.11, 293.66);
+        break;
+    }
+  }
+
+  function playSeq(seq) {
+    if (!sfxOn || !Array.isArray(seq) || seq.length === 0) return;
+    seq.forEach((k, idx) => {
+      if (idx === 0) play(k);
+      else setTimeout(() => play(k), idx * 360);
+    });
+  }
+
+  function startBgm() {
+    if (!bgmOn || !inGame || bgmTimer) return;
+    const c = ensureCtx();
+    if (!c) return;
+    bgmTimer = setInterval(() => {
+      if (!bgmOn || !inGame || document.visibilityState === 'hidden') return;
+      const m = MELODY[bgmStep % MELODY.length];
+      const b = BASS[bgmStep % BASS.length];
+      if (m) tone(m, 0, 0.21, 'triangle', 0.026);
+      if (b) tone(b, 0, 0.24, 'sine', 0.022);
+      bgmStep = (bgmStep + 1) % MELODY.length;
+    }, 250);
+  }
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  function setInGame(flag) {
+    inGame = flag;
+    if (flag && bgmOn) startBgm();
+    else stopBgm();
+  }
+
+  function unlock() {
+    ensureCtx();
+    if (inGame && bgmOn && !bgmTimer) startBgm();
+  }
+
+  function toggleBgmState() {
+    bgmOn = !bgmOn;
+    if (bgmOn && inGame) startBgm();
+    else stopBgm();
+    return bgmOn;
+  }
+
+  function toggleSfxState() {
+    sfxOn = !sfxOn;
+    if (sfxOn) play('buy_offer');
+    return sfxOn;
+  }
+
+  document.addEventListener('pointerdown', unlock, { passive: true });
+  document.addEventListener('keydown', unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') stopBgm();
+    else if (inGame && bgmOn) startBgm();
+  });
+
+  return { play, playSeq, setInGame, toggleBgmState, toggleSfxState, isBgmOn: () => bgmOn, isSfxOn: () => sfxOn };
+})();
+
+function toggleBgm() {
+  const on = AudioFX.toggleBgmState();
+  const btn = document.getElementById('btnBgmToggle');
+  btn.textContent = on ? '🎵 BGM' : '🔇 BGM';
+  btn.classList.toggle('off', !on);
+}
+function toggleSfx() {
+  const on = AudioFX.toggleSfxState();
+  const btn = document.getElementById('btnSfxToggle');
+  btn.textContent = on ? '🔊 SFX' : '🔇 SFX';
+  btn.classList.toggle('off', !on);
+}
+
 // =========================================================================
 // 1. STATIC GAME DATA (40 TILES, 28 DEEDS, 30 DECISION CARDS, 6 COLORS)
 // =========================================================================
@@ -946,7 +1136,7 @@ const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_ROOT = 'saidina-extreme-v11';
+const TOPIC_ROOT = 'saidina-extreme-v12';
 
 // =========================================================================
 // 2. SESSION & NETWORK VARIABLES
@@ -971,6 +1161,7 @@ let activeModalKind = null;
 let lastSeenCardUid = null;
 let lastSeenTradeUid = null;
 let lastSeenRentUid = null;
+let lastSeenSfxUid = null;
 let selectedBuyQty = 1;
 let selectedSellQty = 1;
 const processedActions = new Set();
@@ -1225,6 +1416,7 @@ function connectHost(brokerIdx) {
         chosenColor = free ? free.id : 'putih';
       }
       lobbyPlayers.push({ id: data.id, name: (data.name || 'Pemain').slice(0, 14), color: chosenColor, isHost: false });
+      AudioFX.play('buy_offer');
       publishLobbyMeta();
       renderWaitingRoom();
     } else if (t.startsWith(topic('action/'))) {
@@ -1438,6 +1630,7 @@ function enterGameView() {
   document.getElementById('modeBadge').textContent = mode === 'solo'
     ? 'SAIDINA EXTREME (Mod Uji Sendiri)'
     : `SAIDINA EXTREME • Bilik ${roomCode}`;
+  AudioFX.setInGame(true);
 }
 
 function shuffle(arr) {
@@ -1459,7 +1652,7 @@ function initGameState(plist) {
 
   G = {
     version: 1,
-    phase: 'ROLL_OFF', // ROLL_OFF | PRE_ROLL | BUY_DECISION | PAY_RENT | DEBT | END_TURN | GAME_OVER
+    phase: 'ROLL_OFF',
     players: plist.map(p => ({
       id: p.id,
       name: p.name,
@@ -1482,13 +1675,21 @@ function initGameState(plist) {
     props,
     deck: shuffle(DECISION_CARDS.map(c => c.id)),
     pendingBuyTile: null,
-    pendingRent: null,   // { uid, payerId, ownerId, tileIdx, amount, detail }
-    pendingDebt: null,   // { debtorId, creditorId: 'BANK'|playerId, amount, reason }
-    pendingTrade: null,  // { uid, fromId, toId, offerProps:[], offerCash:0, reqProps:[], reqCash:0 }
-    lastCard: null,      // { uid, cardId, playerName }
+    pendingRent: null,
+    pendingDebt: null,
+    pendingTrade: null,
+    lastCard: null,
+    lastSfx: { uid: 's_init_' + Date.now(), seq: ['happy'] },
     winnerId: null,
-    logs: [{ msg: 'Permainan SAIDINA EXTREME dimulakan! Pusingan 1 tiada pembelian tanah & sewa (bermula Pusingan 2). Baling dadu untuk tentukan giliran.', cls: 'good' }]
+    logs: [{ msg: 'Permainan SAIDINA EXTREME dimulakan! Pusingan 1 bebas sepenuhnya (tiada beli tanah, sewa, kad keputusan, cukai atau ke penjara). Semua aktif bermula Pusingan 2.', cls: 'good' }]
   };
+}
+
+function setSfx(...seq) {
+  if (!G) return;
+  const clean = seq.filter(Boolean);
+  if (clean.length === 0) return;
+  G.lastSfx = { uid: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), seq: clean };
 }
 
 function syncState() {
@@ -1590,6 +1791,9 @@ function handlePlayerAction(actorId, act) {
       G.turnIdx = 0;
       G.phase = 'PRE_ROLL';
       addLog(`🏆 ${G.players[0].name} mendapat balingan tertinggi (${G.players[0].rollOff}) dan memulakan permainan!`, 'good');
+      setSfx('dice', 'happy');
+    } else {
+      setSfx('dice');
     }
     syncState();
     return;
@@ -1611,11 +1815,14 @@ function handlePlayerAction(actorId, act) {
         tr.offerProps.forEach(i => { G.props[i].ownerId = toP.id; });
         tr.reqProps.forEach(i => { G.props[i].ownerId = fromP.id; });
         addLog(`🤝 Barter berjaya antara ${fromP.name} & ${toP.name}!`, 'trade');
+        setSfx('happy');
       } else {
         addLog(`Barter gagal kerana aset/baki berubah.`, 'bad');
+        setSfx('sad');
       }
     } else {
       addLog(`❌ ${toP.name} menolak tawaran barter daripada ${fromP.name}.`, 'trade');
+      setSfx('sad');
     }
     G.pendingTrade = null;
     syncState();
@@ -1633,7 +1840,7 @@ function handlePlayerAction(actorId, act) {
 
   if (G.pendingTrade) return;
 
-  // 3) CONFIRM PAY RENT POPUP
+  // 3) CONFIRM PAY RENT POPUP (BUG FIXED)
   if (G.phase === 'PAY_RENT') {
     if (act.type !== 'confirm_pay_rent' || !G.pendingRent || G.pendingRent.payerId !== actorId) return;
     const pr = G.pendingRent;
@@ -1645,15 +1852,18 @@ function handlePlayerAction(actorId, act) {
       actor.cash -= pr.amount;
       if (owner && !owner.bankrupt) owner.cash += pr.amount;
       addLog(`💸 ${actor.name} membayar sewa RM${pr.amount.toLocaleString()} kepada ${owner.name} (${t.name} • ${pr.detail}).`, 'bad');
+      setSfx('sad');
+      G.phase = 'RESOLVING';
       finishResolutionAfterAction();
     } else {
       chargePlayer(actor, pr.ownerId, pr.amount, `Sewa ${t.name}`);
+      setSfx('sad');
     }
     syncState();
     return;
   }
 
-  // 4) ASSET MANAGEMENT (Build strictly on landed tile; Sell/Mortgage/Redeem on own turn or debt)
+  // 4) ASSET MANAGEMENT
   const canManage = (curPlayer().id === actorId) || (G.pendingDebt && G.pendingDebt.debtorId === actorId);
   if (canManage && ['build_house','sell_house','build_hotel','sell_hotel','mortgage','redeem'].includes(act.type)) {
     handleAssetAction(actor, act);
@@ -1661,7 +1871,7 @@ function handlePlayerAction(actorId, act) {
     return;
   }
 
-  // 5) DEBT RESOLUTION
+  // 5) DEBT RESOLUTION (BUG FIXED)
   if (G.phase === 'DEBT') {
     if (!G.pendingDebt || G.pendingDebt.debtorId !== actorId) return;
     if (act.type === 'pay_debt') {
@@ -1673,12 +1883,19 @@ function handlePlayerAction(actorId, act) {
       }
       addLog(`✅ ${actor.name} melunaskan hutang RM${G.pendingDebt.amount.toLocaleString()} (${G.pendingDebt.reason}).`, 'good');
       G.pendingDebt = null;
+      G.phase = 'RESOLVING';
+      setSfx('happy');
       finishResolutionAfterAction();
       syncState();
     } else if (act.type === 'declare_bankrupt') {
       executeBankruptcy(actor, G.pendingDebt.creditorId);
       G.pendingDebt = null;
-      if (!checkWinCondition()) advanceTurn();
+      if (!checkWinCondition()) {
+        setSfx('sad');
+        advanceTurn();
+      } else {
+        setSfx('happy');
+      }
       syncState();
     }
     return;
@@ -1709,19 +1926,21 @@ function handlePlayerAction(actorId, act) {
       reqCash
     };
     addLog(`🤝 ${actor.name} menghantar tawaran barter kepada ${target.name}.`, 'trade');
+    setSfx('barter');
     syncState();
     return;
   }
 
-  // 7) PAY JAIL BAIL (RM400) — Frees player & ENDS TURN (cannot move this turn)
+  // 7) PAY JAIL BAIL (RM500) — Frees player & ENDS TURN
   if (act.type === 'pay_jail_bail') {
-    if (G.phase !== 'PRE_ROLL' || !actor.inJail || actor.jailTurns > 0 || actor.cash < 400) return;
-    actor.cash -= 400;
+    if (G.phase !== 'PRE_ROLL' || !actor.inJail || actor.jailTurns > 0 || actor.cash < 500) return;
+    actor.cash -= 500;
     actor.inJail = false;
     actor.jailTurns = 0;
     G.hasExtraRoll = false;
     G.phase = 'END_TURN';
-    addLog(`🔓 ${actor.name} membayar denda RM400 dan BEBAS dari Penjara! Giliran tamat (mula bergerak pada giliran seterusnya).`, 'good');
+    addLog(`🔓 ${actor.name} membayar denda RM500 dan BEBAS dari Penjara! Giliran tamat (mula bergerak pada pusingan seterusnya).`, 'good');
+    setSfx('happy');
     syncState();
     return;
   }
@@ -1737,26 +1956,29 @@ function handlePlayerAction(actorId, act) {
     const isDouble = d1 === d2;
     G.dice = [d1, d2];
 
-    // --- JAIL FLOW: Must finish up to 3 rolls in THIS turn; exiting jail ends turn (no movement) ---
+    // --- JAIL FLOW: 3 rolls in this turn; fail all 3 -> pay RM1,000 ---
     if (actor.inJail) {
       if (isDouble) {
         actor.inJail = false;
         actor.jailTurns = 0;
         G.hasExtraRoll = false;
         G.phase = 'END_TURN';
-        addLog(`🎲 ${actor.name} dapat DOUBLE (${d1}+${d2}) pada percubaan keluar Penjara — BEBAS! Giliran tamat (mula bergerak pada pusingan seterusnya).`, 'good');
+        addLog(`🎲 ${actor.name} dapat DOUBLE (${d1}+${d2}) — BEBAS dari Penjara! Giliran tamat (mula bergerak pada pusingan seterusnya).`, 'good');
+        setSfx('dice', 'happy');
       } else {
         actor.jailTurns += 1;
         if (actor.jailTurns < 3) {
           addLog(`⛓️ ${actor.name} baling ${d1}+${d2} (Percubaan ${actor.jailTurns}/3). Teruskan baling sehingga 3 kali atau dapat double.`);
           G.phase = 'PRE_ROLL';
+          setSfx('dice', 'sad');
         } else {
           actor.inJail = false;
           actor.jailTurns = 0;
           G.hasExtraRoll = false;
-          addLog(`⛓️ ${actor.name} gagal dapat double selepas 3 kali baling (${d1}+${d2}). Bayar denda RM400 untuk keluar Penjara (mula bergerak pusingan seterusnya).`, 'bad');
-          chargePlayer(actor, 'BANK', 400, 'Denda keluar Penjara (gagal 3x double)');
-          if (G.phase !== 'DEBT') G.phase = 'END_TURN';
+          addLog(`⛓️ ${actor.name} gagal dapat double selepas 3 kali baling (${d1}+${d2}). Wajib bayar denda RM1,000 untuk keluar Penjara!`, 'bad');
+          chargePlayer(actor, 'BANK', 1000, 'Denda keluar Penjara (gagal 3x double)');
+          if (!G.pendingDebt) G.phase = 'END_TURN';
+          setSfx('dice', 'sad');
         }
       }
       syncState();
@@ -1767,19 +1989,33 @@ function handlePlayerAction(actorId, act) {
     if (isDouble) {
       G.doublesCount += 1;
       if (G.doublesCount >= 3) {
-        addLog(`🚨 ${actor.name} baling DOUBLE 3 kali berturut-turut (${d1}+${d2})! Langsung masuk PENJARA!`, 'bad');
-        sendToJail(actor);
-        syncState();
-        return;
+        if (actor.lap >= 2) {
+          addLog(`🚨 ${actor.name} baling DOUBLE 3 kali berturut-turut (${d1}+${d2})! Langsung masuk PENJARA!`, 'bad');
+          sendToJail(actor);
+          setSfx('dice', 'jail');
+          syncState();
+          return;
+        } else {
+          // Round 1 bebas penjara
+          G.doublesCount = 0;
+          G.hasExtraRoll = false;
+          addLog(`🎲 ${actor.name} baling ${d1}+${d2} (${total}) — Pusingan 1 bebas penjara.`);
+          const landSfx = movePlayerSteps(actor, total, true, { isDoubleMove: false, fromDecisionCard: false });
+          setSfx('move', landSfx);
+          syncState();
+          return;
+        }
       }
       G.hasExtraRoll = true;
       addLog(`🎲 ${actor.name} baling DOUBLE ${d1}+${d2} (${total}) — tidak boleh beli/bayar sewa pada balingan double. Baling sekali lagi!`, 'good');
-      movePlayerSteps(actor, total, true, { isDoubleMove: true, fromDecisionCard: false });
+      const landSfx = movePlayerSteps(actor, total, true, { isDoubleMove: true, fromDecisionCard: false });
+      setSfx('move', landSfx || 'happy');
     } else {
       G.hasExtraRoll = false;
       G.doublesCount = 0;
       addLog(`🎲 ${actor.name} baling ${d1} + ${d2} = ${total}.`);
-      movePlayerSteps(actor, total, true, { isDoubleMove: false, fromDecisionCard: false });
+      const landSfx = movePlayerSteps(actor, total, true, { isDoubleMove: false, fromDecisionCard: false });
+      setSfx('move', landSfx);
     }
 
     syncState();
@@ -1796,6 +2032,7 @@ function handlePlayerAction(actorId, act) {
     ps.ownerId = actor.id;
     G.pendingBuyTile = null;
     addLog(`🏡 ${actor.name} membeli ${t.name} dengan harga RM${t.price.toLocaleString()}.`, 'good');
+    setSfx('buy_done');
     finishResolutionAfterAction();
     syncState();
     return;
@@ -1836,8 +2073,10 @@ function movePlayerSteps(player, steps, collectStart, opts = {}) {
   let newPos = (oldPos + steps) % 40;
   if (newPos < 0) newPos += 40;
 
+  let passedStart = false;
   if (steps > 0 && (oldPos + steps >= 40)) {
     player.lap += 1;
+    passedStart = true;
     if (collectStart) {
       player.cash += 1400;
       addLog(`🏁 ${player.name} melepasi/berhenti di MULA (Masuk Pusingan ${player.lap}) — terima RM1,400!`, 'good');
@@ -1847,7 +2086,8 @@ function movePlayerSteps(player, steps, collectStart, opts = {}) {
   }
 
   player.pos = newPos;
-  resolveLandingTile(player, opts);
+  const landSfx = resolveLandingTile(player, opts);
+  return landSfx || (passedStart ? 'happy' : null);
 }
 
 function resolveLandingTile(player, opts = {}) {
@@ -1859,55 +2099,56 @@ function resolveLandingTile(player, opts = {}) {
   if (fromDecisionCard) {
     addLog(`ℹ️ ${player.name} mendarat di ${t.name} (hasil Kad Keputusan — tiada pembelian tanah atau bayaran sewa).`);
     finishResolutionAfterAction();
-    return;
+    return null;
+  }
+
+  // RULE: Pusingan 1 bebas sepenuhnya (tiada beli tanah, sewa, kad keputusan, cukai, atau ke penjara)
+  if (player.lap < 2) {
+    if (t.type !== 'start') {
+      addLog(`ℹ️ ${player.name} singgah di ${t.name} (Pusingan 1 — tiada jual beli, sewa, kad keputusan, cukai atau ke penjara).`);
+    }
+    finishResolutionAfterAction();
+    return null;
   }
 
   if (t.type === 'start' || t.type === 'jail') {
     if (t.type === 'jail') addLog(`${player.name} cuma melawat di Penjara.`);
     finishResolutionAfterAction();
-    return;
+    return t.type === 'start' ? 'happy' : null;
   }
 
   if (t.type === 'gotojail') {
     addLog(`🚓 ${player.name} berhenti di KE PENJARA — terus masuk Penjara!`, 'bad');
     sendToJail(player);
-    return;
+    return 'jail';
   }
 
   if (t.type === 'tax') {
-    addLog(`💸 ${player.name} berhenti di ${t.name} — bayar RM${t.amount}.`, 'bad');
+    addLog(`💸 ${player.name} berhenti di ${t.name} — bayar RM${t.amount.toLocaleString()}.`, 'bad');
     chargePlayer(player, 'BANK', t.amount, t.name);
-    if (G.phase !== 'DEBT') finishResolutionAfterAction();
-    return;
+    if (!G.pendingDebt) finishResolutionAfterAction();
+    return 'sad';
   }
 
   if (t.type === 'decision') {
-    drawDecisionCard(player);
-    return;
+    return drawDecisionCard(player);
   }
 
   // Buyable: land / utility / plantation
   const ps = G.props[t.idx];
 
-  // RULE: Pusingan 1 tiada pembelian tanah & sewa
-  if (player.lap < 2) {
-    addLog(`ℹ️ ${player.name} berhenti di ${t.name} (Pusingan 1 — tiada pembelian tanah atau sewa lagi).`);
-    finishResolutionAfterAction();
-    return;
-  }
-
   // RULE: Balingan double tidak boleh beli tanah / tidak dikenakan sewa / tidak bina aset
   if (isDoubleMove) {
     addLog(`🎲 ${player.name} singgah di ${t.name} (balingan DOUBLE — tiada pembelian/sewa). Sila baling seterusnya.`);
     finishResolutionAfterAction();
-    return;
+    return null;
   }
 
   // Unowned property -> Buy Decision
   if (ps.ownerId === null) {
     G.pendingBuyTile = t.idx;
     G.phase = 'BUY_DECISION';
-    return;
+    return 'buy_offer';
   }
 
   // Own property -> Eligible to build house / hotel on THIS tile
@@ -1922,18 +2163,20 @@ function resolveLandingTile(player, opts = {}) {
       } else {
         addLog(`${player.name} berhenti di ${t.name} (sudah mempunyai Hotel).`);
       }
+      finishResolutionAfterAction();
+      return 'happy';
     } else {
       addLog(`${player.name} berhenti di hartanah sendiri (${t.name}).`);
+      finishResolutionAfterAction();
+      return null;
     }
-    finishResolutionAfterAction();
-    return;
   }
 
   // Rival property — mortgaged
   if (ps.mortgaged) {
     addLog(`${player.name} berhenti di ${t.name}, tetapi tanah sedang digadai (tiada sewa).`);
     finishResolutionAfterAction();
-    return;
+    return 'happy';
   }
 
   // RULE: Owner berada di petak tanah yang sama -> tiada sewa!
@@ -1941,7 +2184,7 @@ function resolveLandingTile(player, opts = {}) {
   if (owner && !owner.bankrupt && owner.pos === t.idx) {
     addLog(`🤝 ${player.name} berhenti di ${t.name}, tetapi pemilik (${owner.name}) berada di petak yang sama — tiada sewa dikenakan!`, 'good');
     finishResolutionAfterAction();
-    return;
+    return 'happy';
   }
 
   // RULE: Popup Bayar Sewa
@@ -1956,6 +2199,7 @@ function resolveLandingTile(player, opts = {}) {
   };
   G.phase = 'PAY_RENT';
   addLog(`💰 ${player.name} berhenti di ${t.name} milik ${owner.name} — perlu bayar sewa RM${rentInfo.amount.toLocaleString()} (${rentInfo.detail}).`, 'bad');
+  return 'rent';
 }
 
 function drawDecisionCard(player) {
@@ -1970,20 +2214,24 @@ function drawDecisionCard(player) {
   if (card.kind === 'gain') {
     player.cash += card.amount;
     finishResolutionAfterAction();
+    return 'happy';
   } else if (card.kind === 'pay') {
     chargePlayer(player, 'BANK', card.amount, card.ms);
-    if (G.phase !== 'DEBT') finishResolutionAfterAction();
+    if (!G.pendingDebt) finishResolutionAfterAction();
+    return 'sad';
   } else if (card.kind === 'jail') {
     sendToJail(player);
+    return 'jail';
   } else if (card.kind === 'goto_start') {
     player.pos = 0;
     player.lap += 1;
     player.cash += card.amount;
     addLog(`🏁 ${player.name} terus ke MULA (Masuk Pusingan ${player.lap}) & terima RM${card.amount}!`, 'good');
     finishResolutionAfterAction();
+    return 'happy';
   } else if (card.kind === 'move') {
-    // Move via decision card -> no land purchase / no rent upon landing
     movePlayerSteps(player, card.steps, card.steps > 0, { fromDecisionCard: true });
+    return 'decision';
   } else if (card.kind === 'repairs') {
     let hCnt = 0, htCnt = 0;
     Object.values(G.props).forEach(ps => {
@@ -1996,10 +2244,12 @@ function drawDecisionCard(player) {
     if (total > 0) {
       addLog(`🔧 Jumlah bayaran bangunan ${player.name}: ${hCnt} rumah + ${htCnt} hotel = RM${total.toLocaleString()}.`, 'bad');
       chargePlayer(player, 'BANK', total, card.ms);
-      if (G.phase !== 'DEBT') finishResolutionAfterAction();
+      if (!G.pendingDebt) finishResolutionAfterAction();
+      return 'sad';
     } else {
       addLog(`🔧 ${player.name} tiada rumah atau hotel — bayaran RM0.`);
       finishResolutionAfterAction();
+      return 'decision';
     }
   } else if (card.kind === 'collect_all') {
     let collected = 0;
@@ -2013,7 +2263,9 @@ function drawDecisionCard(player) {
     player.cash += collected;
     addLog(`💵 ${player.name} mengutip jumlah komisen RM${collected.toLocaleString()} daripada pemain lain.`, 'good');
     finishResolutionAfterAction();
+    return 'happy';
   }
+  return 'decision';
 }
 
 function chargePlayer(debtor, creditorId, amount, reason) {
@@ -2031,7 +2283,7 @@ function chargePlayer(debtor, creditorId, amount, reason) {
 }
 
 function finishResolutionAfterAction() {
-  if (G.phase === 'DEBT' || G.phase === 'GAME_OVER' || G.phase === 'PAY_RENT') return;
+  if (G.pendingDebt || G.pendingRent || G.phase === 'GAME_OVER') return;
   const p = curPlayer();
   if (G.hasExtraRoll && !p.inJail && !p.bankrupt) {
     G.hasExtraRoll = false;
@@ -2116,7 +2368,7 @@ function handleAssetAction(actor, act) {
 
   if (act.type === 'build_house') {
     if (t.type !== 'land') return;
-    if (G.buildableTile !== idx) return; // Wajib landing di tanah sendiri dahulu
+    if (G.buildableTile !== idx) return;
     if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
     if (ps.hotel || ps.houses >= 4) return;
     const qty = Math.floor(Number(act.qty) || 1);
@@ -2127,18 +2379,19 @@ function handleAssetAction(actor, act) {
     ps.houses += qty;
     G.bank.houses -= qty;
     addLog(`🏠 ${actor.name} membina ${qty} rumah di ${t.name} (Jumlah: ${ps.houses}/4 • RM${(t.houseCost * qty).toLocaleString()}).`, 'good');
+    setSfx('happy');
   } else if (act.type === 'sell_house') {
     if (t.type !== 'land' || ps.houses <= 0) return;
     const qty = Math.min(ps.houses, Math.max(1, Math.floor(Number(act.qty) || 1)));
-    const refund = t.houseCost * qty; // Harga jual sama dengan harga beli!
+    const refund = t.houseCost * qty;
     ps.houses -= qty;
     G.bank.houses += qty;
     actor.cash += refund;
     if (G.buildableTile === idx && ps.houses < 4) G.hotelEligibleThisLanding = false;
     addLog(`🔨 ${actor.name} menjual ${qty} rumah di ${t.name} (+RM${refund.toLocaleString()}, harga beli penuh).`);
+    setSfx('buy_done');
   } else if (act.type === 'build_hotel') {
     if (t.type !== 'land') return;
-    // Syarat: wajib landing di tapak ini & tapak ini sudah lengkap 4 rumah sejak pusingan sebelumnya
     if (G.buildableTile !== idx || !G.hotelEligibleThisLanding) return;
     if (!ownsFullGroup(actor.id, t.group) || groupHasMortgage(t.group)) return;
     if (ps.hotel || ps.houses !== 4) return;
@@ -2151,6 +2404,7 @@ function handleAssetAction(actor, act) {
     G.bank.hotels -= 1;
     G.hotelEligibleThisLanding = false;
     addLog(`🏨 ${actor.name} menaik taraf ${t.name} kepada HOTEL (4 rumah dilepaskan + RM${t.houseCost.toLocaleString()})!`, 'good');
+    setSfx('happy');
   } else if (act.type === 'sell_hotel') {
     if (t.type !== 'land' || !ps.hotel) return;
     ps.hotel = false;
@@ -2158,7 +2412,7 @@ function handleAssetAction(actor, act) {
     if (G.bank.houses >= 4) {
       ps.houses = 4;
       G.bank.houses -= 4;
-      const refund = t.houseCost; // Harga penuh upgrade hotel
+      const refund = t.houseCost;
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund.toLocaleString()}).`);
     } else {
@@ -2166,12 +2420,14 @@ function handleAssetAction(actor, act) {
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund.toLocaleString()}).`);
     }
+    setSfx('buy_done');
   } else if (act.type === 'mortgage') {
     if (ps.mortgaged) return;
     if (t.type === 'land' && groupHasBuildings(t.group)) return;
     ps.mortgaged = true;
     actor.cash += t.mortgage;
     addLog(`🏦 ${actor.name} menggadai ${t.name} kepada Bank (+RM${t.mortgage.toLocaleString()}).`);
+    setSfx('sad');
   } else if (act.type === 'redeem') {
     if (!ps.mortgaged) return;
     const cost = t.mortgage + t.interest;
@@ -2179,6 +2435,7 @@ function handleAssetAction(actor, act) {
     actor.cash -= cost;
     ps.mortgaged = false;
     addLog(`✅ ${actor.name} menebus gadaian ${t.name} (RM${cost.toLocaleString()} termasuk faedah).`, 'good');
+    setSfx('happy');
   }
 }
 
@@ -2213,7 +2470,7 @@ function renderAll() {
   renderPlayersList();
   renderActionPanel();
   renderLogs();
-  checkPopupTriggers();
+  checkAudioAndPopupTriggers();
 }
 
 function renderBoardTokensAndOwners() {
@@ -2383,7 +2640,7 @@ function renderActionPanel() {
   if (G.phase === 'PRE_ROLL') {
     if (cp.inJail) {
       phaseTag.textContent = `DALAM PENJARA (${cp.jailTurns}/3)`;
-      showGameBanner(`⛓️ ${cp.name} dalam Penjara. Pusingan ini khusus untuk keluar sahaja (bayar RM400 atau habiskan 3x baling double).`, 'info');
+      showGameBanner(`⛓️ ${cp.name} dalam Penjara. Bayar RM500 terus untuk bebas, atau cuba 3x baling double (gagal = denda RM1,000).`, 'info');
     } else {
       phaseTag.textContent = G.doublesCount > 0 ? `BALING SEMULA (DOUBLE #${G.doublesCount})` : `PUSINGAN ${cp.lap} • SEBELUM BALING`;
     }
@@ -2392,12 +2649,11 @@ function renderActionPanel() {
       let html = '';
       if (cp.inJail) {
         if (cp.jailTurns === 0) {
-          html += `<button class="btn btn-amber full" ${cp.cash >= 400 ? '' : 'disabled'} onclick="sendAction({type:'pay_jail_bail'})">🔓 Bayar RM400 Keluar Penjara</button>`;
-          html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Cuba Baling Double (Percubaan 1/3)</button>`;
+          html += `<button class="btn btn-amber full" ${cp.cash >= 500 ? '' : 'disabled'} onclick="sendAction({type:'pay_jail_bail'})">🔓 Bayar RM500 Keluar Penjara</button>`;
+          html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Cuba Baling Double 1/3 (Gagal = RM1,000)</button>`;
           html += `<button class="btn btn-amber" onclick="openBarterModal()">🤝 Barter</button>`;
           html += `<button class="btn btn-sec" onclick="openManageModal()">🏗️ Urus Aset</button>`;
         } else {
-          // Sedang habiskan 3 kali percubaan baling double
           html += `<button class="btn btn-green full" onclick="sendAction({type:'roll_dice'})">🎲 Teruskan Baling Double (Percubaan ${cp.jailTurns + 1}/3)</button>`;
         }
       } else {
@@ -2458,8 +2714,12 @@ function renderLogs() {
   box.innerHTML = G.logs.map(l => `<div class="log-item ${l.cls || ''}">${esc(l.msg)}</div>`).join('');
 }
 
-function checkPopupTriggers() {
-  // Auto-close stale modals when state moves on
+function checkAudioAndPopupTriggers() {
+  if (G.lastSfx && G.lastSfx.uid !== lastSeenSfxUid) {
+    lastSeenSfxUid = G.lastSfx.uid;
+    AudioFX.playSeq(G.lastSfx.seq);
+  }
+
   if (activeModalKind === 'rent' && !G.pendingRent) closeModal();
   if (activeModalKind === 'trade' && !G.pendingTrade) closeModal();
 
@@ -2495,7 +2755,6 @@ function closeModal() {
   document.getElementById('modalBg').classList.add('hidden');
 }
 
-// --- POPUP BAYAR SEWA ---
 function openRentPopup() {
   const pr = G.pendingRent;
   if (!pr) return;
@@ -2542,7 +2801,6 @@ function openRentPopup() {
   `, !isPayer, 'rent');
 }
 
-// --- POPUP KONFIRMASI BELI RUMAH (KUANTITI) ---
 function openBuyHouseModal(idx) {
   const pid = activeActorId();
   const player = getPlayer(pid);
@@ -2606,7 +2864,6 @@ function confirmBuyHouse(idx) {
   sendAction({ type: 'build_house', tileIdx: idx, qty });
 }
 
-// --- POPUP KONFIRMASI JUAL RUMAH (KUANTITI, HARGA PENUH) ---
 function openSellHouseModal(idx) {
   const pid = activeActorId();
   const player = getPlayer(pid);
@@ -2657,7 +2914,6 @@ function confirmSellHouse(idx) {
   setTimeout(() => openManageModal(), 120);
 }
 
-// --- POPUP KONFIRMASI NAIK TARAF HOTEL ---
 function openBuyHotelModal(idx) {
   const pid = activeActorId();
   const player = getPlayer(pid);
@@ -2682,7 +2938,6 @@ function openBuyHotelModal(idx) {
   `, true, 'buy_hotel');
 }
 
-// --- POPUP BANCIAN ASET PEMAIN (KLIK STATUS PEMAIN) ---
 function openPlayerAssetsModal(pid) {
   const p = getPlayer(pid);
   if (!p) return;
@@ -2761,10 +3016,10 @@ function openTileModal(idx) {
       <div class="modal-head"><h3>${t.icon} ${esc(t.name)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
       <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
         ${t.type === 'start' ? 'Setiap kali lalu atau berhenti di MULA, pemain memungut RM1,400 dan masuk ke pusingan seterusnya.' : ''}
-        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini wajib membayar RM${t.amount.toLocaleString()} kepada Bank.` : ''}
-        ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM400 atau baling double sehingga 3 kali dalam giliran tersebut untuk bebas (mula gerak pusingan seterusnya).' : ''}
-        ${t.type === 'gotojail' ? 'Terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
-        ${t.type === 'decision' ? 'Cabut 1 keping Kad Keputusan. Jika kad menggerakkan anda ke petak lain, tiada pembelian tanah atau bayaran sewa dikenakan.' : ''}
+        ${t.type === 'tax' ? `Pemain yang berhenti di petak ini (bermula Pusingan 2) wajib membayar RM${t.amount.toLocaleString()} kepada Bank.` : ''}
+        ${t.type === 'jail' ? 'Jika cuma melawat, tiada penalti. Jika dipenjara, bayar RM500 terus untuk bebas atau cuba baling double sehingga 3 kali (jika gagal ketiga-tiganya, denda RM1,000). Mula bergerak pada pusingan seterusnya.' : ''}
+        ${t.type === 'gotojail' ? 'Bermula Pusingan 2, terus dihantar ke petak Penjara tanpa memungut RM1,400.' : ''}
+        ${t.type === 'decision' ? 'Bermula Pusingan 2, cabut 1 keping Kad Keputusan. Jika kad menggerakkan anda ke petak lain, tiada pembelian tanah atau bayaran sewa dikenakan.' : ''}
       </p>
     `);
     return;
@@ -2921,6 +3176,7 @@ function doManage(type, tileIdx) {
 
 // ==================== BARTER MODAL ====================
 function openBarterModal(preselectTargetId = null) {
+  AudioFX.play('barter');
   const meId = activeActorId();
   const me = getPlayer(meId);
   const others = G.players.filter(p => p.id !== meId && !p.bankrupt);
@@ -3037,6 +3293,7 @@ function confirmLeave() {
 
 function leaveEverything() {
   isLeaving = true;
+  AudioFX.setInGame(false);
   if (mode === 'online' && myRole === 'host' && client && client.connected && roomCode) {
     pub('event', { type: 'host_closed' }, false);
     pub('lobby', '', true);
@@ -3053,6 +3310,7 @@ function leaveEverything() {
     lastSeenCardUid = null;
     lastSeenTradeUid = null;
     lastSeenRentUid = null;
+    lastSeenSfxUid = null;
     closeModal();
     document.getElementById('gameView').classList.add('hidden');
     document.getElementById('lobbyView').classList.remove('hidden');
