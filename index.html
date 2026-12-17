@@ -693,7 +693,7 @@
   <div class="lobby-card">
     <div class="brand">
       <h1>SAIDINA</h1>
-      <span>EXTREME • ONLINE v1.3</span>
+      <span>EXTREME • ONLINE v1.3 (LOBBY FIX)</span>
       <p>40 Petak • 6 Pemain • Custom Rules &amp; Retro Audio</p>
     </div>
 
@@ -905,7 +905,7 @@ const AudioFX = (() => {
       compNode.release.value = 0.15;
 
       masterGain = ctx.createGain();
-      masterGain.gain.value = 0.80; // 80% output level
+      masterGain.gain.value = 0.80;
 
       compNode.connect(masterGain);
       masterGain.connect(ctx.destination);
@@ -1174,7 +1174,8 @@ const DECISION_CARDS = [
 
 const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt'
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
 ];
 const TOPIC_ROOT = 'saidina-extreme-v13';
 
@@ -1189,11 +1190,15 @@ let activeBrokerIdx = 0;
 let roomCode = '';
 let hostPassHash = '';
 let guestPassHash = '';
+let guestNameCache = 'Pemain';
+let guestJoinSentAt = 0;
 let lobbyPlayers = [];
 let selectedHostColor = 'biru';
 let selectedGuestColor = 'merah';
 let connectTimer = null;
 let lobbyCheckTimer = null;
+let hostHeartbeatTimer = null;
+let guestPingTimer = null;
 let lobbyValidated = false;
 let isLeaving = false;
 let modalClosable = true;
@@ -1341,7 +1346,7 @@ function buildBoardDOM() {
 }
 
 // =========================================================================
-// 4. MQTT ONLINE MULTIPLAYER ENGINE
+// 4. MQTT ONLINE MULTIPLAYER ENGINE (MULTI-BROKER + LIVE PING FALLBACK)
 // =========================================================================
 function hashPass(code, pass) {
   const str = `${code}::${pass}::saidina`;
@@ -1363,6 +1368,8 @@ function pub(sub, obj, retain = false) {
 function clearNetTimers() {
   if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
   if (lobbyCheckTimer) { clearTimeout(lobbyCheckTimer); lobbyCheckTimer = null; }
+  if (hostHeartbeatTimer) { clearInterval(hostHeartbeatTimer); hostHeartbeatTimer = null; }
+  if (guestPingTimer) { clearInterval(guestPingTimer); guestPingTimer = null; }
 }
 function disconnectNet() {
   clearNetTimers();
@@ -1370,8 +1377,15 @@ function disconnectNet() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && client && !client.connected && !isLeaving) {
-    try { client.reconnect(); } catch (_) {}
+  if (document.visibilityState === 'visible' && client && !isLeaving) {
+    if (!client.connected) {
+      try { client.reconnect(); } catch (_) {}
+    } else if (myRole === 'host' && roomCode) {
+      publishLobbyMeta();
+      if (G) pub('state', G, true);
+    } else if (myRole === 'guest' && roomCode && !G) {
+      pub('req', { type: 'who', id: myId }, false);
+    }
   }
 });
 
@@ -1390,7 +1404,7 @@ function createOnlineLobby() {
 
   const btn = document.getElementById('btnCreateRoom');
   btn.disabled = true;
-  btn.textContent = 'Menyambung ke cloud...';
+  btn.textContent = 'Menyambung ke Server 1/' + BROKERS.length + '...';
   showLobbyAlert('');
 
   connectHost(0);
@@ -1399,55 +1413,94 @@ function createOnlineLobby() {
 function connectHost(brokerIdx) {
   activeBrokerIdx = brokerIdx;
   disconnectNet();
-  client = mqtt.connect(BROKERS[brokerIdx], {
-    clientId: myId + '_' + Math.random().toString(36).slice(2, 6),
+
+  const btn = document.getElementById('btnCreateRoom');
+  btn.textContent = `Menyambung ke Server ${brokerIdx + 1}/${BROKERS.length}...`;
+
+  const currentClient = mqtt.connect(BROKERS[brokerIdx], {
+    clientId: myId + '_h_' + Math.random().toString(36).slice(2, 6),
     clean: true,
     reconnectPeriod: 1500,
-    connectTimeout: 8000,
+    connectTimeout: 6500,
     keepalive: 20
   });
+  client = currentClient;
 
+  let hostReady = false;
   connectTimer = setTimeout(() => {
-    if (!client || !client.connected) {
-      if (brokerIdx + 1 < BROKERS.length) connectHost(brokerIdx + 1);
-      else {
+    if (!hostReady && client === currentClient) {
+      if (brokerIdx + 1 < BROKERS.length) {
+        connectHost(brokerIdx + 1);
+      } else {
         disconnectNet();
-        document.getElementById('btnCreateRoom').disabled = false;
-        document.getElementById('btnCreateRoom').textContent = 'Cipta Lobby Online';
-        showLobbyAlert('Gagal sambung ke server cloud. Semak internet dan cuba lagi.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Cipta Lobby Online';
+        showLobbyAlert('Gagal sambung ke semua server cloud. Semak internet dan cuba lagi.', 'error');
       }
     }
-  }, 6500);
+  }, 6000);
 
-  client.on('connect', () => {
-    clearNetTimers();
-    document.getElementById('btnCreateRoom').disabled = false;
-    document.getElementById('btnCreateRoom').textContent = 'Cipta Lobby Online';
+  currentClient.on('connect', () => {
+    if (client !== currentClient) return;
+    currentClient.subscribe([topic('join/+'), topic('action/+'), topic('req')], { qos: 1 }, (err) => {
+      if (err || client !== currentClient) return;
+      hostReady = true;
+      if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
 
-    client.subscribe([topic('join/+'), topic('action/+')], { qos: 1 });
-    publishLobbyMeta();
+      btn.disabled = false;
+      btn.textContent = 'Cipta Lobby Online';
 
-    const baseUrl = window.location.href.split('?')[0];
-    const bParam = activeBrokerIdx > 0 ? `&b=${activeBrokerIdx}` : '';
-    document.getElementById('wrCode').textContent = roomCode;
-    document.getElementById('wrLink').value = `${baseUrl}?room=${roomCode}${bParam}`;
-    document.getElementById('setupForms').classList.add('hidden');
-    document.getElementById('waitingRoom').classList.remove('hidden');
-    document.getElementById('hostStartControls').classList.remove('hidden');
-    document.getElementById('guestWaitMsg').classList.add('hidden');
-    renderWaitingRoom();
+      publishLobbyMeta();
+      if (G) pub('state', G, true);
+
+      // Re-publish lobby secara berkala ketika menunggu supaya Guest sentiasa dapat walaupun server buang retained
+      if (hostHeartbeatTimer) clearInterval(hostHeartbeatTimer);
+      hostHeartbeatTimer = setInterval(() => {
+        if (client && client.connected && myRole === 'host' && !G && !isLeaving) {
+          publishLobbyMeta();
+        }
+      }, 4000);
+
+      const baseUrl = window.location.href.split('?')[0];
+      document.getElementById('wrCode').textContent = roomCode;
+      document.getElementById('wrLink').value = `${baseUrl}?room=${roomCode}&b=${activeBrokerIdx}`;
+      if (!G) {
+        document.getElementById('setupForms').classList.add('hidden');
+        document.getElementById('waitingRoom').classList.remove('hidden');
+        document.getElementById('hostStartControls').classList.remove('hidden');
+        document.getElementById('guestWaitMsg').classList.add('hidden');
+        renderWaitingRoom();
+      }
+    });
   });
 
-  client.on('message', (t, payload) => {
+  currentClient.on('error', () => {
+    if (!hostReady && client === currentClient && brokerIdx + 1 < BROKERS.length) {
+      connectHost(brokerIdx + 1);
+    }
+  });
+
+  currentClient.on('message', (t, payload) => {
+    if (client !== currentClient) return;
     const raw = payload.toString();
     if (!raw) return;
     let data;
     try { data = JSON.parse(raw); } catch (_) { return; }
 
+    // Guest hantar ping cari bilik -> balas segera dengan data lobby/state terkini
+    if (t === topic('req')) {
+      publishLobbyMeta();
+      if (G) pub('state', G, true);
+      return;
+    }
+
     if (t.startsWith(topic('join/'))) {
       if (G) return;
       if (data.passHash !== hostPassHash) return;
-      if (lobbyPlayers.some(p => p.id === data.id)) return;
+      if (lobbyPlayers.some(p => p.id === data.id)) {
+        publishLobbyMeta();
+        return;
+      }
       if (lobbyPlayers.length >= 6) return;
 
       let chosenColor = data.color;
@@ -1487,51 +1540,99 @@ function joinOnlineLobby() {
 
   isLeaving = false;
   lobbyValidated = false;
+  guestJoinSentAt = 0;
   mode = 'online';
   myRole = 'guest';
   roomCode = code;
+  guestNameCache = name;
   guestPassHash = hashPass(code, pass);
   disconnectNet();
 
+  // Bina senarai server bermula dari ?b= dalam link, diikuti server lain sebagai fallback automatik
+  const order = [];
+  const startIdx = BROKERS[activeBrokerIdx] ? activeBrokerIdx : 0;
+  order.push(startIdx);
+  for (let i = 0; i < BROKERS.length; i++) {
+    if (i !== startIdx) order.push(i);
+  }
+
   const btn = document.getElementById('btnJoinRoom');
   btn.disabled = true;
-  btn.textContent = 'Menyambung ke lobby...';
   showLobbyAlert('');
 
-  client = mqtt.connect(BROKERS[activeBrokerIdx] || BROKERS[0], {
-    clientId: myId + '_' + Math.random().toString(36).slice(2, 6),
+  tryJoinBrokerOrder(order, 0);
+}
+
+function tryJoinBrokerOrder(order, pos) {
+  if (isLeaving || lobbyValidated) return;
+  const brokerIdx = order[pos];
+  activeBrokerIdx = brokerIdx;
+  disconnectNet();
+
+  const btn = document.getElementById('btnJoinRoom');
+  btn.textContent = `Mencari lobby (Server ${pos + 1}/${order.length})...`;
+
+  const currentClient = mqtt.connect(BROKERS[brokerIdx], {
+    clientId: myId + '_g_' + Math.random().toString(36).slice(2, 6),
     clean: true,
     reconnectPeriod: 1500,
-    connectTimeout: 8000,
+    connectTimeout: 5500,
     keepalive: 20
   });
+  client = currentClient;
 
-  connectTimer = setTimeout(() => {
-    if (!client || !client.connected) {
+  const moveNextOrFail = () => {
+    if (isLeaving || lobbyValidated || client !== currentClient) return;
+    if (pos + 1 < order.length) {
+      tryJoinBrokerOrder(order, pos + 1);
+    } else {
       disconnectNet();
       btn.disabled = false;
       btn.textContent = 'Masuk Lobby';
-      showLobbyAlert('Gagal sambung ke server cloud.', 'error');
+      showLobbyAlert('Kod bilik tidak dijumpai atau lobby sudah ditutup. Pastikan Host berada di skrin lobby dan kod betul.', 'error');
     }
-  }, 8000);
+  };
 
-  client.on('connect', () => {
-    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
-    client.subscribe([topic('lobby'), topic('state'), topic('event')], { qos: 1 });
+  connectTimer = setTimeout(() => {
+    if (!currentClient.connected && client === currentClient) moveNextOrFail();
+  }, 5500);
 
-    if (!lobbyValidated) {
-      lobbyCheckTimer = setTimeout(() => {
-        if (!lobbyValidated) {
-          disconnectNet();
-          btn.disabled = false;
-          btn.textContent = 'Masuk Lobby';
-          showLobbyAlert('Kod bilik tidak dijumpai atau lobby sudah ditutup.', 'error');
-        }
-      }, 5000);
-    }
+  currentClient.on('error', () => {
+    if (!lobbyValidated && !currentClient.connected && client === currentClient) moveNextOrFail();
   });
 
-  client.on('message', (t, payload) => {
+  currentClient.on('connect', () => {
+    if (client !== currentClient) return;
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+
+    currentClient.subscribe([topic('lobby'), topic('state'), topic('event')], { qos: 1 }, (err) => {
+      if (err || client !== currentClient) {
+        if (!lobbyValidated) moveNextOrFail();
+        return;
+      }
+
+      // Terus ping Host supaya dapat jawapan segera walaupun broker tak simpan retained
+      pub('req', { type: 'who', id: myId }, false);
+
+      if (!lobbyValidated) {
+        if (guestPingTimer) clearInterval(guestPingTimer);
+        guestPingTimer = setInterval(() => {
+          if (!lobbyValidated && client === currentClient && currentClient.connected) {
+            pub('req', { type: 'who', id: myId }, false);
+          }
+        }, 1800);
+
+        lobbyCheckTimer = setTimeout(() => {
+          if (!lobbyValidated && client === currentClient) moveNextOrFail();
+        }, 5500);
+      } else if (!G) {
+        pub(`join/${myId}`, { id: myId, name: guestNameCache, color: selectedGuestColor, passHash: guestPassHash }, true);
+      }
+    });
+  });
+
+  currentClient.on('message', (t, payload) => {
+    if (client !== currentClient) return;
     const raw = payload.toString();
     if (!raw) return;
     let data;
@@ -1544,7 +1645,9 @@ function joinOnlineLobby() {
     }
 
     if (t === topic('lobby')) {
-      clearNetTimers();
+      if (lobbyCheckTimer) { clearTimeout(lobbyCheckTimer); lobbyCheckTimer = null; }
+      if (guestPingTimer) { clearInterval(guestPingTimer); guestPingTimer = null; }
+
       if (!lobbyValidated) {
         if (data.passHash !== guestPassHash) {
           disconnectNet();
@@ -1570,15 +1673,22 @@ function joinOnlineLobby() {
         lobbyValidated = true;
         btn.disabled = false;
         btn.textContent = 'Masuk Lobby';
-        pub(`join/${myId}`, { id: myId, name, color: selectedGuestColor, passHash: guestPassHash }, true);
+        guestJoinSentAt = Date.now();
+        pub(`join/${myId}`, { id: myId, name: guestNameCache, color: selectedGuestColor, passHash: guestPassHash }, true);
 
+        const baseUrl = window.location.href.split('?')[0];
         document.getElementById('wrCode').textContent = roomCode;
-        document.getElementById('wrLink').value = window.location.href;
+        document.getElementById('wrLink').value = `${baseUrl}?room=${roomCode}&b=${activeBrokerIdx}`;
         document.getElementById('setupForms').classList.add('hidden');
         document.getElementById('waitingRoom').classList.remove('hidden');
         document.getElementById('hostStartControls').classList.add('hidden');
         document.getElementById('guestWaitMsg').classList.remove('hidden');
+      } else if (!data.started && !(data.players || []).some(p => p.id === myId) && Date.now() - guestJoinSentAt > 2000) {
+        // Hantar semula pendaftaran jika Host belum sempat terima
+        guestJoinSentAt = Date.now();
+        pub(`join/${myId}`, { id: myId, name: guestNameCache, color: selectedGuestColor, passHash: guestPassHash }, true);
       }
+
       lobbyPlayers = data.players || [];
       renderWaitingRoom();
     }
@@ -1657,6 +1767,7 @@ function startSoloGame() {
 
 function hostStartGame() {
   if (lobbyPlayers.length < 2) return;
+  if (hostHeartbeatTimer) { clearInterval(hostHeartbeatTimer); hostHeartbeatTimer = null; }
   initGameState(lobbyPlayers);
   publishLobbyMeta();
   syncState();
@@ -1788,7 +1899,6 @@ function groupHasBuildings(group) {
   return groupTiles(group).some(t => G.props[t.idx].houses > 0 || G.props[t.idx].hotel);
 }
 
-// Kiraan Total Nilai Kekayaan Pemain (Tunai + Tanah/Ladang/Utiliti + Rumah/Hotel)
 function calcPlayerWealth(playerId) {
   const p = getPlayer(playerId);
   if (!p) return { cash: 0, landVal: 0, bldVal: 0, total: 0 };
@@ -1800,7 +1910,6 @@ function calcPlayerWealth(playerId) {
     const ps = G.props[idx];
     if (ps.ownerId === playerId) {
       const t = BOARD[idx];
-      // Tanah/Ladang/Utiliti: nilai penuh jika bebas, separuh (tolak gadaian) jika digadai
       landVal += ps.mortgaged ? Math.max(0, t.price - t.mortgage) : t.price;
       if (t.type === 'land') {
         if (ps.hotel) bldVal += 5 * t.houseCost;
@@ -2025,7 +2134,6 @@ function handlePlayerAction(actorId, act) {
     const isDouble = d1 === d2;
     G.dice = [d1, d2];
 
-    // --- JAIL FLOW: 3 rolls in this turn; fail all 3 -> pay RM1,000 ---
     if (actor.inJail) {
       if (isDouble) {
         actor.inJail = false;
@@ -2054,7 +2162,6 @@ function handlePlayerAction(actorId, act) {
       return;
     }
 
-    // --- NORMAL BOARD ROLL ---
     if (isDouble) {
       G.doublesCount += 1;
       if (G.doublesCount >= 3) {
@@ -2163,14 +2270,12 @@ function resolveLandingTile(player, opts = {}) {
   const isDoubleMove = !!opts.isDoubleMove;
   const fromDecisionCard = !!opts.fromDecisionCard;
 
-  // RULE: Selepas bergerak daripada Kad Keputusan -> tiada lagi urusan beli/sewa/bina
   if (fromDecisionCard) {
     addLog(`ℹ️ ${player.name} mendarat di ${t.name} (hasil Kad Keputusan — tiada pembelian tanah atau bayaran sewa).`);
     finishResolutionAfterAction();
     return null;
   }
 
-  // RULE: Pusingan 1 bebas sepenuhnya
   if (player.lap < 2) {
     if (t.type !== 'start') {
       addLog(`ℹ️ ${player.name} singgah di ${t.name} (Pusingan 1 — tiada jual beli, sewa, kad keputusan, cukai atau ke penjara).`);
@@ -2179,7 +2284,6 @@ function resolveLandingTile(player, opts = {}) {
     return null;
   }
 
-  // RULE: Balingan DOUBLE -> Kad Keputusan, cukai/bayaran, pembelian tanah, sewa & penjara TIDAK berfungsi
   if (isDoubleMove) {
     if (t.type !== 'start') {
       addLog(`🎲 ${player.name} singgah di ${t.name} (balingan DOUBLE — kad keputusan, bayaran, sewa & belian tidak aktif). Baling lagi!`);
@@ -2211,17 +2315,14 @@ function resolveLandingTile(player, opts = {}) {
     return drawDecisionCard(player);
   }
 
-  // Buyable: land / utility / plantation
   const ps = G.props[t.idx];
 
-  // Unowned property -> Buy Decision
   if (ps.ownerId === null) {
     G.pendingBuyTile = t.idx;
     G.phase = 'BUY_DECISION';
     return 'buy_offer';
   }
 
-  // Own property -> Eligible to build house / hotel on THIS tile
   if (ps.ownerId === player.id) {
     if (t.type === 'land' && ownsFullGroup(player.id, t.group) && !groupHasMortgage(t.group)) {
       G.buildableTile = t.idx;
@@ -2242,14 +2343,12 @@ function resolveLandingTile(player, opts = {}) {
     }
   }
 
-  // Rival property — mortgaged
   if (ps.mortgaged) {
     addLog(`${player.name} berhenti di ${t.name}, tetapi tanah sedang digadai (tiada sewa).`);
     finishResolutionAfterAction();
     return 'happy';
   }
 
-  // RULE: Owner berada di petak tanah yang sama -> tiada sewa!
   const owner = getPlayer(ps.ownerId);
   if (owner && !owner.bankrupt && owner.pos === t.idx) {
     addLog(`🤝 ${player.name} berhenti di ${t.name}, tetapi pemilik (${owner.name}) berada di petak yang sama — tiada sewa dikenakan!`, 'good');
@@ -2257,7 +2356,6 @@ function resolveLandingTile(player, opts = {}) {
     return 'happy';
   }
 
-  // RULE: Popup Bayar Sewa
   const rentInfo = calcRentInfo(t.idx);
   G.pendingRent = {
     uid: 'rent_' + Date.now() + '_' + t.idx,
@@ -2449,7 +2547,6 @@ function handleAssetAction(actor, act) {
     ps.houses += qty;
     G.bank.houses -= qty;
 
-    // RULE: Lepas beli rumah, pemain boleh jalan lagi (baling dadu semula)
     G.buildableTile = null;
     G.hotelEligibleThisLanding = false;
     G.doublesCount = 0;
@@ -2461,7 +2558,7 @@ function handleAssetAction(actor, act) {
   } else if (act.type === 'sell_house') {
     if (t.type !== 'land' || ps.houses <= 0) return;
     const qty = Math.min(ps.houses, Math.max(1, Math.floor(Number(act.qty) || 1)));
-    const unitRefund = Math.floor(t.houseCost / 2); // Separuh harga beli (50%)
+    const unitRefund = Math.floor(t.houseCost / 2);
     const refund = unitRefund * qty;
     ps.houses -= qty;
     G.bank.houses += qty;
@@ -2482,7 +2579,6 @@ function handleAssetAction(actor, act) {
     G.bank.houses += 4;
     G.bank.hotels -= 1;
 
-    // RULE: Lepas naik taraf hotel, pemain boleh jalan lagi
     G.buildableTile = null;
     G.hotelEligibleThisLanding = false;
     G.doublesCount = 0;
@@ -2498,11 +2594,11 @@ function handleAssetAction(actor, act) {
     if (G.bank.houses >= 4) {
       ps.houses = 4;
       G.bank.houses -= 4;
-      const refund = Math.floor(t.houseCost / 2); // Separuh harga upgrade hotel
+      const refund = Math.floor(t.houseCost / 2);
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual Hotel di ${t.name} (turun ke 4 rumah, +RM${refund.toLocaleString()}).`);
     } else {
-      const refund = Math.floor((5 * t.houseCost) / 2); // Separuh nilai penuh 5 unit
+      const refund = Math.floor((5 * t.houseCost) / 2);
       actor.cash += refund;
       addLog(`🔨 ${actor.name} menjual keseluruhan Hotel di ${t.name} (+RM${refund.toLocaleString()}).`);
     }
